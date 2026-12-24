@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  html, body { font-family: sans-serif; background: #000; color: #e0e0e0; margin: 0; padding: 0; }
+  .top-panel { padding: 10px; background: #121212; }
+  .controls { display: flex; gap: 6px; margin-bottom: 8px; }
+  input { flex: 1; min-width: 0; padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 14px; }
+  select, .icon-btn { padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px; }
+  .icon-btn { font-weight: bold; padding: 8px 11px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; max-height: 185px; overflow-y: auto; padding: 6px; background: #1a1a1a; border-radius: 6px; border: 1px solid #282828; }
+  .tag { background: #2c2c2c; padding: 4px 9px; border-radius: 14px; font-size: 12px; user-select: none; border: 1px solid #444; transition: transform 0.1s ease; }
+  .tag:active { transform: scale(0.92); }
+  .tag span { color: #999; font-size: 11px; margin-left: 3px; }
+  .tag.active { background: #bb86fc; color: #000; font-weight: bold; border-color: #bb86fc; }
+  .tag.active span { color: #222; }
+  .count { font-size: 13px; color: #bbb; display: flex; justify-content: space-between; align-items: center; }
+  .reset-btn { background: none; border: 1px solid #555; color: #ccc; padding: 3px 9px; border-radius: 4px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #000; width: 100%; }
+  .tile { position: relative; aspect-ratio: 2 / 3; background: #161616; overflow: hidden; user-select: none; transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease; }
+  .tile.pressing { transform: scale(0.88); filter: brightness(0.7); }
+  .tile.copied { box-shadow: inset 0 0 0 2px #03dac6; transform: scale(1.04); z-index: 2; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .no-cover { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #666; font-size: 9px; text-align: center; padding: 3px; word-break: break-word; }
+  #pathModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+  #pathModal.open { display: flex; }
+  .modal-box { background: #1e1e1e; border: 1px solid #444; border-radius: 10px; padding: 16px; width: 100%; max-width: 400px; }
+  .modal-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #fff; }
+  .modal-input { width: 100%; padding: 10px; background: #121212; border: 1px solid #555; color: #fff; border-radius: 6px; font-size: 14px; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn-cancel { background: #333; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; }
+  .btn-save { background: #bb86fc; color: #000; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="top-panel">
+  <div class="controls">
+    <input type="text" id="tagSearch" placeholder="Поиск тегов..." oninput="renderTags()">
+    <select id="sortMode" onchange="renderTags()">
+      <option value="pop">Популярные</option>
+      <option value="alpha">А-Я</option>
+    </select>
+    <select id="colsSelect" onchange="changeCols()">
+      <option value="3">3 в ряд</option>
+      <option value="4" selected>4 в ряд</option>
+      <option value="5">5 в ряд</option>
+      <option value="6">6 в ряд</option>
+      <option value="7">7 в ряд</option>
+    </select>
+    <button class="icon-btn" onclick="rescan()">↻</button>
+    <button class="icon-btn" onclick="openPathModal()">⚙</button>
+  </div>
+  <div class="tags" id="tagsContainer"></div>
+  <div class="count">
+    <span id="count">Загрузка...</span>
+    <button class="reset-btn" onclick="resetTags()">Сбросить теги</button>
+  </div>
+</div>
+<div class="grid" id="results"></div>
+<div id="pathModal">
+  <div class="modal-box">
+    <div class="modal-title">Путь к папке с комиксами</div>
+    <input type="text" id="pathInput" class="modal-input">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePathModal()">Отмена</button>
+      <button class="btn-save" onclick="savePathModal()">Сохранить и сканировать</button>
+    </div>
+  </div>
+</div>
+<script>
+let comics = [], allTags = [], filteredList = [], renderedCount = 0;
+let selectedTags = new Set();
+
+function changeCols() {
+  const c = document.getElementById("colsSelect").value;
+  localStorage.setItem("cols", c);
+  document.getElementById("results").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+}
+function openPathModal() { document.getElementById("pathInput").value = Android.getPath(); document.getElementById("pathModal").classList.add("open"); }
+function closePathModal() { document.getElementById("pathModal").classList.remove("open"); }
+function savePathModal() {
+  const val = document.getElementById("pathInput").value.trim();
+  if (val) { Android.setPath(val); closePathModal(); rescan(); }
+}
+function buildData(rawJson) {
+  comics = JSON.parse(rawJson || "[]");
+  const counts = {};
+  comics.forEach(c => (c.tags || []).forEach(t => counts[t] = (counts[t] || 0) + 1));
+  allTags = Object.keys(counts).map(k => ({ name: k, count: counts[k] }));
+  renderTags();
+  renderComics();
+}
+function rescan() {
+  document.getElementById("count").textContent = "Нарезаю легкие обложки...";
+  setTimeout(() => buildData(Android.scanComics()), 50);
+}
+function renderTags() {
+  const filter = document.getElementById("tagSearch").value.toLowerCase();
+  const sortMode = document.getElementById("sortMode").value;
+  const container = document.getElementById("tagsContainer");
+  container.innerHTML = "";
+  let filtered = allTags.filter(t => t.name.toLowerCase().includes(filter));
+  if (sortMode === "pop") filtered.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  else filtered.sort((a, b) => a.name.localeCompare(b.name));
+  filtered.forEach(tagObj => {
+    const span = document.createElement("span");
+    span.className = "tag" + (selectedTags.has(tagObj.name) ? " active" : "");
+    span.innerHTML = `${tagObj.name}<span>(${tagObj.count})</span>`;
+    span.onclick = () => {
+      if (selectedTags.has(tagObj.name)) selectedTags.delete(tagObj.name);
+      else selectedTags.add(tagObj.name);
+      renderTags();
+      renderComics();
+    };
+    container.appendChild(span);
+  });
+}
+function resetTags() { selectedTags.clear(); document.getElementById("tagSearch").value = ""; renderTags(); renderComics(); }
+
+function renderComics() {
+  const results = document.getElementById("results");
+  results.innerHTML = "";
+  renderedCount = 0;
+  filteredList = comics.filter(c => {
+    if (selectedTags.size === 0) return true;
+    for (let t of selectedTags) if (!c.tags.includes(t)) return false;
+    return true;
+  });
+  document.getElementById("count").textContent = "Папок: " + filteredList.length;
+  appendBatch(120);
+}
+
+function appendBatch(batchSize) {
+  const results = document.getElementById("results");
+  const end = Math.min(renderedCount + batchSize, filteredList.length);
+  for (let i = renderedCount; i < end; i++) {
+    const c = filteredList[i];
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    if (c.cover) {
+      const img = document.createElement("img");
+      img.src = c.cover;
+      tile.appendChild(img);
+    } else {
+      const div = document.createElement("div");
+      div.className = "no-cover";
+      div.textContent = c.folder;
+      tile.appendChild(div);
+    }
+    let pressTimer = null, isLongPress = false;
+    const startPress = () => {
+      isLongPress = false;
+      tile.classList.add("pressing");
+      pressTimer = setTimeout(() => {
+        isLongPress = true;
+        tile.classList.remove("pressing");
+        tile.classList.add("copied");
+        setTimeout(() => tile.classList.remove("copied"), 350);
+        Android.copyPath(c.path);
+      }, 450);
+    };
+    const cancelPress = () => { clearTimeout(pressTimer); tile.classList.remove("pressing"); };
+    tile.oncontextmenu = e => e.preventDefault();
+    tile.addEventListener("touchstart", startPress, {passive: true});
+    tile.addEventListener("touchend", cancelPress);
+    tile.addEventListener("touchmove", cancelPress);
+    tile.onclick = () => { if (!isLongPress) Android.openComic(c.path, c.orig); };
+    results.appendChild(tile);
+  }
+  renderedCount = end;
+}
+
+window.onscroll = () => {
+  if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600) {
+    if (renderedCount < filteredList.length) appendBatch(100);
+  }
+};
+
+window.onload = () => {
+  const savedCols = localStorage.getItem("cols");
+  if (savedCols) { document.getElementById("colsSelect").value = savedCols; changeCols(); }
+  const cached = Android.loadCache();
+  if (cached && cached.length > 2) buildData(cached);
+  else rescan();
+};
+</script>
+</body>
+</html>

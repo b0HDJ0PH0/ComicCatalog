@@ -1,32 +1,18 @@
-====================================================================
-КОНТЕКСТ ПРОЕКТА: ComicCatalog (Android APK)
-====================================================================
-Устройство и среда:
-- Android 9 (кастомная прошивка Dirty Unicorns), есть Root-права и Termux.
-- Основной браузер пользователя: Soul Browser; читалка комиксов: платная CDisplayEx (пакет: com.progdigy.cdisplay); файловый менеджер: MiXplorer.
-- Задача: локальный каталогизатор ~1000 папок с комиксами. Внутри папок лежат XML-файлы (ComicInfo.xml / comickinfo.xml) с тегами внутри <Genre>тег1, тег2...</Genre>.
-- Встречается вложенность: папка-обертка (например, "Лето") с общей картинкой cover.*, внутри которой лежат папки глав/выпусков без картинок или со своими картинками и XML.
+# AI_CONTEXT: ComicCatalog (v1.1)
 
-Требования к UI и поведению (КРИТИЧНО):
-1. Абсолютно темная тема (#000000), никаких белых вспышек при старте (Theme.Black.NoTitleBar + setBackgroundColor(0xFF000000)).
-2. Верхний блок с поиском тегов, сортировкой (по популярности / А-Я) и выбором количества колонок (3, 4, 5, 6, 7 в ряд) идеален — сохранять его структуру и дизайн.
-3. Плитки обложек с зазором 1px, легкие кэшированные миниатюры (160x240 px в getCacheDir()/thumbs2) + порционный рендер (Infinite Scroll) для плавных 60 FPS даже на 7 колонках.
-4. Короткий тап по плитке: открытие в CDisplayEx (com.progdigy.cdisplay) или системный выбор галерей (с отключенным StrictMode для file://).
-5. Долгий тап по плитке (450 мс): анимация сжатия/рамки, виброотклик и копирование полного пути к папке в системный буфер обмена.
+## 1. Архитектура и статус (v1.1)
+- Стек: Android 9 (Dirty Unicorns, Root, Termux), WebView + JS-мост + нативный GalleryActivity.
+- Сборка без Gradle: aapt2 -> javac --release 8 -> d8 -> zip -> apksigner.
+- Что сделано в v1.1:
+  1. Нативная галерея (GalleryActivity): сетка 3 колонки + портянка-читалка в стиле Mihon (LruCache + фоновые потоки + ZoomLayout с зумом двумя пальцами и сбросом двойным тапом).
+  2. Мульти-пути с чекбоксами, сортировка альбомов (Новые/Старые/А-Я/Я-А), спиннер прогресса, пачки папок без XML индексируются без тегов.
+  3. Кнопки +XML и -XML для записи/очистки comickinfo_custom.xml (без автопереиндексации до нажатия Сохранить).
+  4. Выпуклые плитки 2px, иконка 1375106.png, бесшовный паттерн bkg.webp.
+- Известный баг на следующий сеанс: поправить отображение/позиционирование фона bkg.webp.
 
-Команда быстрой пересборки APK в Termux:
-cd ~/ComicApp
-rm -rf build/obj build/apk build/unsigned.apk
-mkdir -p build/obj build/apk
-aapt2 link -o build/unsigned.apk --manifest AndroidManifest.xml -I /system/framework/framework-res.apk -A assets --java build/gen
-javac --release 8 -classpath lib/android.jar -d build/obj src/com/comic/catalog/MainActivity.java
-d8 --lib lib/android.jar --output build/apk build/obj/com/comic/catalog/*.class
-cd build/apk && zip -u ../unsigned.apk classes.dex && cd ~/ComicApp
-apksigner sign --ks build/debug.keystore --ks-pass pass:android --out /storage/emulated/0/Download/ComicCatalog.apk build/unsigned.apk
-
-====================================================================
-ФАЙЛ 1: AndroidManifest.xml
-====================================================================
+==================================================
+ФАЙЛ: AndroidManifest.xml
+==================================================
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.comic.catalog"
@@ -36,8 +22,8 @@ apksigner sign --ks build/debug.keystore --ks-pass pass:android --out /storage/e
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <application
-        android:label="ComicCatalog"
+    <application android:largeHeap="true"
+        android:label="ComicCatalog" android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Black.NoTitleBar">
         <activity android:name=".MainActivity"
             android:exported="true"
@@ -47,14 +33,13 @@ apksigner sign --ks build/debug.keystore --ks-pass pass:android --out /storage/e
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-    </application>
+    <activity android:name=".GalleryActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" /></application>
 </manifest>
 
-====================================================================
-ФАЙЛ 2: src/com/comic/catalog/MainActivity.java
-====================================================================
-package com.comic.catalog;
 
+ФАЙЛ: MainActivity.java
+==================================================
+package com.comic.catalog;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -63,7 +48,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.StrictMode;
@@ -73,12 +57,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -90,302 +72,760 @@ import java.util.Comparator;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    private WebView webView;
-    private SharedPreferences prefs;
-    private static final String[] IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"};
+private WebView webView;
+private SharedPreferences prefs;
+private static final String[] IMG_EXTS = {".jpg",".jpeg",".png",".webp",".gif",".bmp"};
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        if (Build.VERSION.SDK_INT >= 24) {
-            try {
-                Method m = StrictMode.class.getMethod("disableDeathOnFileUriExposure");
-                m.invoke(null);
-            } catch (Exception ignored) {}
-        }
-
-        if (Build.VERSION.SDK_INT >= 23) {
-            requestPermissions(new String[]{
-                "android.permission.READ_EXTERNAL_STORAGE",
-                "android.permission.WRITE_EXTERNAL_STORAGE"
-            }, 1);
-        }
-
-        prefs = getSharedPreferences("ComicPrefs", MODE_PRIVATE);
-        webView = new WebView(this);
-        webView.setBackgroundColor(0xFF000000);
-        WebSettings ws = webView.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setAllowFileAccess(true);
-        ws.setAllowUniversalAccessFromFileURLs(true);
-        ws.setDomStorageEnabled(true);
-
-        webView.addJavascriptInterface(new Bridge(), "Android");
-        webView.setWebViewClient(new WebViewClient());
-        setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
-    }
-
-    public class Bridge {
-        @JavascriptInterface
-        public String getPath() { return prefs.getString("comics_dir", "/storage/emulated/0/Comics"); }
-
-        @JavascriptInterface
-        public void setPath(String path) { prefs.edit().putString("comics_dir", path.trim()).apply(); }
-
-        @JavascriptInterface
-        public String loadCache() {
-            try {
-                File f = new File(getFilesDir(), "cache.json");
-                if (!f.exists()) return "";
-                FileInputStream fis = new FileInputStream(f);
-                byte[] data = new byte[(int) f.length()];
-                fis.read(data);
-                fis.close();
-                return new String(data, "UTF-8");
-            } catch (Exception e) { return ""; }
-        }
-
-        @JavascriptInterface
-        public String scanComics() {
-            File rootDir = new File(getPath());
-            File thumbsDir = new File(getCacheDir(), "thumbs2");
-            if (!thumbsDir.exists()) thumbsDir.mkdirs();
-
-            JSONArray list = new JSONArray();
-            if (rootDir.exists() && rootDir.isDirectory()) {
-                walk(rootDir, rootDir, thumbsDir, list);
-            }
-            String res = list.toString();
-            try {
-                File f = new File(getFilesDir(), "cache.json");
-                FileOutputStream fos = new FileOutputStream(f);
-                fos.write(res.getBytes("UTF-8"));
-                fos.close();
-            } catch (Exception ignored) {}
-            return res;
-        }
-
-        private void walk(File dir, File rootDir, File thumbsDir, JSONArray list) {
-            File[] files = dir.listFiles();
-            if (files == null) return;
-            Arrays.sort(files, new Comparator<File>() {
-                public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
-            });
-
-            File xmlFile = null;
-            List<File> subDirs = new ArrayList<>();
-            for (File f : files) {
-                if (f.isDirectory()) subDirs.add(f);
-                else {
-                    String low = f.getName().toLowerCase();
-                    if (low.endsWith(".xml") && (low.contains("comic") || low.contains("info"))) xmlFile = f;
-                }
-            }
-
-            if (xmlFile != null) {
-                try {
-                    List<String> tags = parseTags(xmlFile);
-                    File cover = findCover(dir, rootDir);
-                    String thumbUri = "";
-                    String origUri = "";
-                    if (cover != null) {
-                        origUri = "file://" + cover.getAbsolutePath();
-                        File thumbFile = getOrCreateThumb(cover, thumbsDir);
-                        thumbUri = thumbFile != null ? "file://" + thumbFile.getAbsolutePath() : origUri;
-                    }
-                    JSONObject obj = new JSONObject();
-                    obj.put("folder", dir.getName());
-                    obj.put("path", dir.getAbsolutePath());
-                    obj.put("cover", thumbUri);
-                    obj.put("orig", origUri);
-                    obj.put("tags", new JSONArray(tags));
-                    list.put(obj);
-                } catch (Exception ignored) {}
-            }
-            for (File sub : subDirs) walk(sub, rootDir, thumbsDir, list);
-        }
-
-        private File getOrCreateThumb(File orig, File thumbsDir) {
-            try {
-                String hash = md5(orig.getAbsolutePath());
-                File out = new File(thumbsDir, hash + ".jpg");
-                if (out.exists() && out.length() > 0) return out;
-
-                BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(orig.getAbsolutePath(), opts);
-
-                int reqW = 160, reqH = 240;
-                int inSample = 1;
-                if (opts.outHeight > reqH || opts.outWidth > reqW) {
-                    int halfH = opts.outHeight / 2, halfW = opts.outWidth / 2;
-                    while ((halfH / inSample) >= reqH && (halfW / inSample) >= reqW) inSample *= 2;
-                }
-
-                opts.inJustDecodeBounds = false;
-                opts.inSampleSize = inSample;
-                Bitmap bmp = BitmapFactory.decodeFile(orig.getAbsolutePath(), opts);
-                if (bmp == null) return null;
-
-                FileOutputStream fos = new FileOutputStream(out);
-                bmp.compress(Bitmap.CompressFormat.JPEG, 70, fos);
-                fos.close();
-                bmp.recycle();
-                return out;
-            } catch (Exception e) { return null; }
-        }
-
-        private String md5(String s) throws Exception {
-            MessageDigest md = MessageDigest.getInstance("MD5");
-            byte[] digest = md.digest(s.getBytes("UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) sb.append(String.format("%02x", b));
-            return sb.toString();
-        }
-
-        private List<String> parseTags(File xml) throws Exception {
-            List<String> tags = new ArrayList<>();
-            XmlPullParser parser = XmlPullParserFactory.newInstance().newPullParser();
-            FileInputStream fis = new FileInputStream(xml);
-            parser.setInput(fis, "UTF-8");
-            int event = parser.getEventType();
-            boolean inGenre = false;
-            while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG && "Genre".equalsIgnoreCase(parser.getName())) inGenre = true;
-                else if (event == XmlPullParser.TEXT && inGenre) {
-                    String text = parser.getText();
-                    if (text != null) {
-                        for (String part : text.split(",")) {
-                            String t = part.trim();
-                            if (!t.isEmpty()) tags.add(t);
-                        }
-                    }
-                } else if (event == XmlPullParser.END_TAG && "Genre".equalsIgnoreCase(parser.getName())) inGenre = false;
-                event = parser.next();
-            }
-            fis.close();
-            return tags;
-        }
-
-        private File findCover(File dir, File rootDir) {
-            File[] files = dir.listFiles();
-            if (files != null) {
-                Arrays.sort(files, new Comparator<File>() {
-                    public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
-                });
-                File firstImg = null;
-                for (File f : files) {
-                    if (f.isFile() && isImg(f.getName())) {
-                        if (firstImg == null) firstImg = f;
-                        if (f.getName().toLowerCase().startsWith("cover.")) return f;
-                    }
-                }
-                if (firstImg != null) return firstImg;
-            }
-            File parent = dir.getParentFile();
-            if (parent != null && !parent.equals(rootDir)) {
-                File[] pFiles = parent.listFiles();
-                if (pFiles != null) {
-                    for (File f : pFiles) {
-                        if (f.isFile() && isImg(f.getName()) && f.getName().toLowerCase().startsWith("cover.")) return f;
-                    }
-                }
-            }
-            return null;
-        }
-
-        private boolean isImg(String name) {
-            String low = name.toLowerCase();
-            for (String ext : IMG_EXTS) if (low.endsWith(ext)) return true;
-            return false;
-        }
-
-        @JavascriptInterface
-        public void openComic(String folderPath, String fileUri) {
-            // Трюк №1: передаем CDisplayEx папку как комикс (application/x-cbz)
-            try {
-                Intent cIntent = new Intent(Intent.ACTION_VIEW);
-                cIntent.setDataAndType(Uri.fromFile(new File(folderPath)), "application/x-cbz");
-                cIntent.setPackage("com.progdigy.cdisplay");
-                cIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(cIntent);
-                return;
-            } catch (Exception ignored) {}
-
-            // Трюк №2: открываем картинку в галерее
-            if (fileUri != null && !fileUri.isEmpty()) {
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW);
-                    intent.setDataAndType(Uri.parse(fileUri), "image/*");
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(Intent.createChooser(intent, "Открыть в..."));
-                } catch (Exception e) { toast("Ошибка: " + e.getMessage()); }
-            }
-        }
-
-        @JavascriptInterface
-        public void copyPath(String path) {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("path", path));
-            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v != null) v.vibrate(45);
-            toast("Скопировано: " + path);
-        }
-
-        private void toast(final String msg) {
-            runOnUiThread(new Runnable() {
-                public void run() { Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show(); }
-            });
-        }
-    }
+@Override protected void onCreate(Bundle b) {
+super.onCreate(b);
+if (Build.VERSION.SDK_INT >= 24) {
+try {
+Method m = StrictMode.class.getMethod("disableDeathOnFileUriExposure");
+m.invoke(null);
+} catch (Exception ignored) {}
+}
+if (Build.VERSION.SDK_INT >= 23) {
+requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE"}, 1);
+}
+prefs = getSharedPreferences("ComicPrefs", MODE_PRIVATE);
+webView = new WebView(this);
+webView.setBackgroundColor(0xFF000000);
+WebSettings ws = webView.getSettings();
+ws.setJavaScriptEnabled(true);
+ws.setAllowFileAccess(true);
+ws.setAllowUniversalAccessFromFileURLs(true);
+ws.setDomStorageEnabled(true);
+webView.addJavascriptInterface(new Bridge(), "Android");
+webView.setWebViewClient(new WebViewClient());
+setContentView(webView);
+webView.loadUrl("file:///android_asset/index.html");
 }
 
-====================================================================
-ФАЙЛ 3: assets/index.html
-====================================================================
+@Override public void onBackPressed() {
+webView.evaluateJavascript("typeof handleBack==='function'?handleBack():false", new android.webkit.ValueCallback<String>() {
+@Override public void onReceiveValue(String v) {
+if (!"true".equals(v)) {
+if (webView.canGoBack()) webView.goBack();
+else MainActivity.super.onBackPressed();
+}
+}
+});
+}
+public class Bridge {
+@JavascriptInterface public void deleteCustomXmlForDir(final String dirPath) {
+new Thread(new Runnable() {
+@Override public void run() {
+int deleted = 0;
+try {
+File root = new File(dirPath.trim());
+if (root.exists() && root.isDirectory()) deleted = deleteXmlRecursive(root);
+} catch (Exception ignored) {}
+final int res = deleted;
+runOnUiThread(new Runnable() {
+@Override public void run() {
+toast("Удалено XML: " + res);
+webView.evaluateJavascript("onXmlGenComplete(" + res + ")", null);
+}
+});
+}
+}).start();
+}
+private int deleteXmlRecursive(File dir) {
+int cnt = 0;
+File[] fs = dir.listFiles();
+if (fs == null) return 0;
+for (File f : fs) {
+if (f.isDirectory()) cnt += deleteXmlRecursive(f);
+else {
+String low = f.getName().toLowerCase();
+if (low.contains("custom") && low.endsWith(".xml")) {
+if (f.delete()) cnt++;
+}
+}
+}
+return cnt;
+}
+
+@JavascriptInterface public String getPathsJson() {
+String raw = prefs.getString("paths_json", "");
+if (!raw.isEmpty()) return raw;
+String old = prefs.getString("comics_dir", "/storage/emulated/0/Comics");
+try {
+JSONArray a = new JSONArray();
+JSONObject o = new JSONObject();
+o.put("path", old);
+o.put("enabled", true);
+a.put(o);
+return a.toString();
+} catch (Exception e) { return "[]"; }
+}
+
+@JavascriptInterface public void savePathsJson(String json) {
+prefs.edit().putString("paths_json", json).apply();
+}
+
+@JavascriptInterface public void overwriteCustomXmlForDir(final String dirPath, final String tagWord) {
+new Thread(new Runnable() {
+@Override public void run() {
+int updated = 0;
+try {
+File root = new File(dirPath.trim());
+String tag = (tagWord == null || tagWord.trim().isEmpty()) ? "unknown" : tagWord.trim();
+if (root.exists() && root.isDirectory()) updated = overwriteXmlRecursive(root, root, tag);
+} catch (Exception ignored) {}
+final int res = updated;
+runOnUiThread(new Runnable() {
+@Override public void run() {
+toast("Обновлено XML: " + res);
+webView.evaluateJavascript("onXmlGenComplete(" + res + ")", null);
+}
+});
+}
+}).start();
+}
+
+private int overwriteXmlRecursive(File dir, File root, String tag) {
+int cnt = 0;
+File[] fs = dir.listFiles();
+if (fs == null) return 0;
+boolean hasOrigXml = false;
+int imgCount = 0;
+List<File> subs = new ArrayList<>();
+for (File f : fs) {
+if (f.isDirectory()) subs.add(f);
+else {
+String low = f.getName().toLowerCase();
+if (isImg(low)) imgCount++;
+if (low.endsWith(".xml") && (low.contains("comic") || low.contains("info"))
+    && !low.equals("comickinfo_custom.xml") && !low.equals("comicinfo_custom.xml")) {
+hasOrigXml = true;
+}
+}
+}
+if (!hasOrigXml && !dir.equals(root) && imgCount >= 2) {
+if (createCustomXmlWithTag(dir, tag) != null) cnt++;
+}
+for (File s : subs) cnt += overwriteXmlRecursive(s, root, tag);
+return cnt;
+}
+
+@JavascriptInterface public String loadCache() {
+try {
+File f = new File(getFilesDir(), "cache.json");
+if (!f.exists()) return "";
+FileInputStream fis = new FileInputStream(f);
+byte[] d = new byte[(int)f.length()];
+fis.read(d);
+fis.close();
+return new String(d, "UTF-8");
+} catch (Exception e) { return ""; }
+}
+
+@JavascriptInterface public void startScanAsync() {
+new Thread(new Runnable() {
+@Override public void run() {
+scanComicsInternal();
+runOnUiThread(new Runnable() {
+@Override public void run() { webView.evaluateJavascript("onScanComplete()", null); }
+});
+}
+}).start();
+}
+private String scanComicsInternal() {
+File thumbsDir = new File(getCacheDir(), "thumbs2");
+if (!thumbsDir.exists()) thumbsDir.mkdirs();
+JSONArray list = new JSONArray();
+try {
+JSONArray paths = new JSONArray(getPathsJson());
+for (int i = 0; i < paths.length(); i++) {
+JSONObject p = paths.getJSONObject(i);
+if (p.optBoolean("enabled", true)) {
+File rootDir = new File(p.optString("path", "").trim());
+if (rootDir.exists() && rootDir.isDirectory()) walk(rootDir, rootDir, thumbsDir, list);
+}
+}
+} catch (Exception ignored) {}
+String res = list.toString();
+try {
+File f = new File(getFilesDir(), "cache.json");
+FileOutputStream fos = new FileOutputStream(f);
+fos.write(res.getBytes("UTF-8"));
+fos.close();
+} catch (Exception ignored) {}
+return res;
+}
+
+private void walk(File dir, File rootDir, File thumbsDir, JSONArray list) {
+File[] files = dir.listFiles();
+if (files == null) return;
+Arrays.sort(files, new Comparator<File>() {
+public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
+});
+File origXml = null, customXml = null;
+List<File> subDirs = new ArrayList<>();
+int imgCount = 0;
+for (File f : files) {
+if (f.isDirectory()) subDirs.add(f);
+else {
+String low = f.getName().toLowerCase();
+if (isImg(low)) imgCount++;
+if (low.equals("comickinfo_custom.xml") || low.equals("comicinfo_custom.xml")) customXml = f;
+else if (low.endsWith(".xml") && (low.contains("comic") || low.contains("info"))) origXml = f;
+}
+}
+if (imgCount < 2 && customXml != null) {
+try { customXml.delete(); } catch (Exception ignored) {}
+customXml = null;
+}
+File xmlFile = (origXml != null) ? origXml : customXml;
+if (xmlFile != null || (!dir.equals(rootDir) && imgCount >= 2)) {
+try {
+List<String> tags = (xmlFile != null) ? parseTags(xmlFile) : new ArrayList<String>();
+File cover = findCover(dir, rootDir);
+String thumbUri = "", origUri = "";
+if (cover != null) {
+origUri = "file://" + cover.getAbsolutePath();
+File tf = getOrCreateThumb(cover, thumbsDir);
+thumbUri = tf != null ? "file://" + tf.getAbsolutePath() : origUri;
+}
+JSONObject obj = new JSONObject();
+obj.put("folder", dir.getName());
+obj.put("path", dir.getAbsolutePath());
+obj.put("cover", thumbUri);
+obj.put("orig", origUri);
+obj.put("mtime", dir.lastModified());
+obj.put("tags", new JSONArray(tags));
+list.put(obj);
+final int cnt = list.length();
+if (cnt % 15 == 0) {
+runOnUiThread(new Runnable() {
+@Override public void run() { webView.evaluateJavascript("onScanProgress(" + cnt + ")", null); }
+});
+}
+} catch (Exception ignored) {}
+}
+for (File sub : subDirs) walk(sub, rootDir, thumbsDir, list);
+}
+private File createCustomXmlWithTag(File dir, String tag) {
+try {
+File out = new File(dir, "comickinfo_custom.xml");
+String t = dir.getName().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+String g = tag.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+String xml = "<?xml version='1.0' encoding='UTF-8' ?>\n" +
+"<ComicInfo xmlns:xsd=\"http://w3.org\" xmlns:xsi=\"http://w3.org\">\n" +
+"  <Title>" + t + "</Title>\n  <Genre>" + g + "</Genre>\n" +
+"  <ty:PublishingStatusTachiyomi xmlns:ty=\"http://w3.org\">Completed</ty:PublishingStatusTachiyomi>\n" +
+"  <mh:SourceMihon xmlns:mh=\"http://w3.org\">Local</mh:SourceMihon>\n</ComicInfo>\n";
+FileOutputStream fos = new FileOutputStream(out);
+fos.write(xml.getBytes("UTF-8"));
+fos.close();
+return out;
+} catch (Exception e) { return null; }
+}
+
+private File getOrCreateThumb(File orig, File thumbsDir) {
+try {
+String hash = md5(orig.getAbsolutePath());
+File out = new File(thumbsDir, hash + ".jpg");
+if (out.exists() && out.length() > 0) return out;
+BitmapFactory.Options o = new BitmapFactory.Options();
+o.inJustDecodeBounds = true;
+BitmapFactory.decodeFile(orig.getAbsolutePath(), o);
+int reqW = 160, reqH = 240, inSample = 1;
+if (o.outHeight > reqH || o.outWidth > reqW) {
+int hh = o.outHeight / 2, hw = o.outWidth / 2;
+while ((hh / inSample) >= reqH && (hw / inSample) >= reqW) inSample *= 2;
+}
+o.inJustDecodeBounds = false; o.inSampleSize = inSample;
+Bitmap bmp = BitmapFactory.decodeFile(orig.getAbsolutePath(), o);
+if (bmp == null) return null;
+FileOutputStream fos = new FileOutputStream(out);
+bmp.compress(Bitmap.CompressFormat.JPEG, 70, fos);
+fos.close(); bmp.recycle();
+return out;
+} catch (Exception e) { return null; }
+}
+
+private String md5(String s) throws Exception {
+MessageDigest md = MessageDigest.getInstance("MD5");
+byte[] d = md.digest(s.getBytes("UTF-8"));
+StringBuilder sb = new StringBuilder();
+for (byte b : d) sb.append(String.format("%02x", b));
+return sb.toString();
+}
+
+private List<String> parseTags(File xml) throws Exception {
+List<String> tags = new ArrayList<>();
+XmlPullParser p = XmlPullParserFactory.newInstance().newPullParser();
+FileInputStream fis = new FileInputStream(xml);
+p.setInput(fis, "UTF-8");
+int ev = p.getEventType(); boolean inG = false;
+while (ev != XmlPullParser.END_DOCUMENT) {
+if (ev == XmlPullParser.START_TAG && "Genre".equalsIgnoreCase(p.getName())) inG = true;
+else if (ev == XmlPullParser.TEXT && inG) {
+String txt = p.getText();
+if (txt != null) for (String part : txt.split(",")) {
+String t = part.trim();
+if (!t.isEmpty()) tags.add(t);
+}
+} else if (ev == XmlPullParser.END_TAG && "Genre".equalsIgnoreCase(p.getName())) inG = false;
+ev = p.next();
+}
+fis.close();
+if (tags.isEmpty()) tags.add("unknown");
+return tags;
+}
+
+private File findCover(File dir, File rootDir) {
+File[] files = dir.listFiles();
+if (files != null) {
+Arrays.sort(files, new Comparator<File>() {
+public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
+});
+File first = null;
+for (File f : files) {
+if (f.isFile() && isImg(f.getName())) {
+if (first == null) first = f;
+if (f.getName().toLowerCase().startsWith("cover.")) return f;
+}
+}
+if (first != null) return first;
+for (File f : files) if (f.isDirectory()) {
+File sc = findFirstImg(f);
+if (sc != null) return sc;
+}
+}
+File parent = dir.getParentFile();
+if (parent != null && !parent.equals(rootDir)) {
+File[] pf = parent.listFiles();
+if (pf != null) for (File f : pf) {
+if (f.isFile() && isImg(f.getName()) && f.getName().toLowerCase().startsWith("cover.")) return f;
+}
+}
+return null;
+}
+
+private File findFirstImg(File dir) {
+File[] fs = dir.listFiles();
+if (fs == null) return null;
+Arrays.sort(fs, new Comparator<File>() {
+public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
+});
+for (File f : fs) if (f.isFile() && isImg(f.getName())) return f;
+return null;
+}
+
+private boolean isImg(String n) {
+String l = n.toLowerCase();
+for (String e : IMG_EXTS) if (l.endsWith(e)) return true;
+return false;
+}
+
+@JavascriptInterface public void openGallery(String path, String title) {
+Intent i = new Intent(MainActivity.this, GalleryActivity.class);
+i.putExtra("path", path); i.putExtra("title", title);
+startActivity(i); overridePendingTransition(0, 0);
+}
+
+@JavascriptInterface public void copyPath(String path) {
+ClipboardManager cm = (ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+cm.setPrimaryClip(ClipData.newPlainText("path", path));
+Vibrator v = (Vibrator)getSystemService(Context.VIBRATOR_SERVICE);
+if (v != null) v.vibrate(45);
+toast("Скопировано: " + path);
+}
+
+private void toast(final String msg) {
+runOnUiThread(new Runnable() {
+public void run() { Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show(); }
+});
+}
+}
+}
+
+
+ФАЙЛ: GalleryActivity.java
+==================================================
+package com.comic.catalog;
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Shader;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.util.LruCache;
+import android.util.TypedValue;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import java.io.File;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class GalleryActivity extends Activity {
+private static final String[] IMG_EXTS = {".jpg",".jpeg",".png",".webp",".gif",".bmp"};
+private List<File> pages = new ArrayList<>();
+private LruCache<String,Bitmap> memCache;
+private ExecutorService pool = Executors.newFixedThreadPool(3);
+private Handler uiHandler = new Handler(Looper.getMainLooper());
+private GridView gridView;
+private ZoomLayout zoomBox;
+private ListView readerList;
+private LinearLayout headerBar;
+private TextView titleView, counterView;
+private boolean isReaderMode = false;
+private String folderTitle = "";
+private int screenW, screenH;
+
+@Override protected void onCreate(Bundle b) {
+super.onCreate(b);
+DisplayMetrics dm = getResources().getDisplayMetrics();
+screenW = dm.widthPixels; screenH = dm.heightPixels;
+int maxMem = (int)(Runtime.getRuntime().maxMemory() / 1024);
+memCache = new LruCache<String,Bitmap>(Math.min(maxMem / 4, 65536)) {
+@Override protected int sizeOf(String k, Bitmap bmp) { return bmp.getByteCount() / 1024; }
+};
+String path = getIntent().getStringExtra("path");
+folderTitle = getIntent().getStringExtra("title");
+if (folderTitle == null) folderTitle = "";
+if (path != null) loadFiles(new File(path), false);
+buildUI();
+}
+
+private void loadFiles(File dir, boolean rec) {
+File[] fs = dir.listFiles();
+if (fs == null) return;
+Arrays.sort(fs, new Comparator<File>() {
+public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
+});
+List<File> subs = new ArrayList<>();
+for (File f : fs) {
+if (f.isDirectory()) subs.add(f);
+else if (f.isFile() && isImg(f.getName())) pages.add(f);
+}
+if (pages.isEmpty() && !rec) for (File s : subs) loadFiles(s, true);
+}
+
+private boolean isImg(String n) {
+String l = n.toLowerCase();
+for (String e : IMG_EXTS) if (l.endsWith(e)) return true;
+return false;
+}
+
+private BitmapDrawable createPatternBg() {
+try {
+InputStream is = getAssets().open("bkg.webp");
+Bitmap raw = BitmapFactory.decodeStream(is);
+is.close();
+if (raw != null) {
+float d = getResources().getDisplayMetrics().density;
+int w = Math.max(1, Math.round(raw.getWidth() * d * 0.5f));
+int h = Math.max(1, Math.round(raw.getHeight() * d * 0.5f));
+Bitmap scaled = Bitmap.createScaledBitmap(raw, w, h, true);
+if (scaled != raw) raw.recycle();
+BitmapDrawable bd = new BitmapDrawable(getResources(), scaled);
+bd.setTileModeXY(Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+return bd;
+}
+} catch (Exception ignored) {}
+return null;
+}
+private void buildUI() {
+FrameLayout root = new FrameLayout(this);
+root.setBackgroundColor(Color.BLACK);
+BitmapDrawable pat = createPatternBg();
+if (pat != null) root.setBackground(pat);
+int pad = dp(8), hh = dp(46);
+gridView = new GridView(this);
+gridView.setNumColumns(3);
+gridView.setHorizontalSpacing(dp(2));
+gridView.setVerticalSpacing(dp(2));
+gridView.setPadding(0, hh, 0, 0);
+gridView.setClipToPadding(false);
+gridView.setBackgroundColor(Color.TRANSPARENT);
+gridView.setCacheColorHint(Color.TRANSPARENT);
+gridView.setSelector(new ColorDrawable(Color.TRANSPARENT));
+gridView.setAdapter(new GridAdapter());
+gridView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+@Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) { openReaderAt(pos); }
+});
+root.addView(gridView, new FrameLayout.LayoutParams(-1, -1));
+zoomBox = new ZoomLayout(this);
+zoomBox.setVisibility(View.GONE);
+readerList = new ListView(this);
+readerList.setDivider(null);
+readerList.setDividerHeight(0);
+readerList.setBackgroundColor(Color.TRANSPARENT);
+readerList.setCacheColorHint(Color.TRANSPARENT);
+readerList.setSelector(new ColorDrawable(Color.TRANSPARENT));
+readerList.setAdapter(new ReaderAdapter());
+readerList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+@Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+headerBar.setVisibility(headerBar.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+}
+});
+readerList.setOnScrollListener(new AbsListView.OnScrollListener() {
+@Override public void onScrollStateChanged(AbsListView v, int s) {}
+@Override public void onScroll(AbsListView v, int f, int vis, int tot) {
+if (isReaderMode && tot > 0) counterView.setText((f + 1) + " / " + tot);
+}
+});
+zoomBox.addView(readerList, new FrameLayout.LayoutParams(-1, -1));
+root.addView(zoomBox, new FrameLayout.LayoutParams(-1, -1));
+headerBar = new LinearLayout(this);
+headerBar.setOrientation(LinearLayout.HORIZONTAL);
+headerBar.setGravity(Gravity.CENTER_VERTICAL);
+headerBar.setBackgroundColor(0xE6121212);
+headerBar.setPadding(pad, 0, pad, 0);
+TextView backBtn = new TextView(this);
+backBtn.setText("←");
+backBtn.setTextColor(Color.WHITE);
+backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+backBtn.setPadding(dp(10), dp(6), dp(14), dp(6));
+backBtn.setOnClickListener(new View.OnClickListener() {
+@Override public void onClick(View v) { handleBackAction(); }
+});
+headerBar.addView(backBtn);
+titleView = new TextView(this);
+titleView.setText(folderTitle);
+titleView.setTextColor(Color.WHITE);
+titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+titleView.setSingleLine(true);
+headerBar.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1f));
+counterView = new TextView(this);
+counterView.setText(pages.size() + " стр.");
+counterView.setTextColor(0xFFBBBBBB);
+counterView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+counterView.setPadding(dp(8), 0, dp(4), 0);
+headerBar.addView(counterView);
+root.addView(headerBar, new FrameLayout.LayoutParams(-1, hh));
+setContentView(root);
+}
+private void openReaderAt(int pos) {
+isReaderMode = true; zoomBox.resetZoom();
+gridView.setVisibility(View.GONE); zoomBox.setVisibility(View.VISIBLE);
+readerList.setSelection(pos); counterView.setText((pos + 1) + " / " + pages.size());
+}
+private void handleBackAction() {
+if (isReaderMode) {
+isReaderMode = false; zoomBox.resetZoom();
+zoomBox.setVisibility(View.GONE); gridView.setVisibility(View.VISIBLE);
+headerBar.setVisibility(View.VISIBLE); counterView.setText(pages.size() + " стр.");
+} else { finish(); overridePendingTransition(0, 0); }
+}
+@Override public void onBackPressed() { handleBackAction(); }
+@Override protected void onDestroy() { pool.shutdownNow(); memCache.evictAll(); super.onDestroy(); }
+private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density); }
+private void loadBitmapAsync(final File file, final int tw, final ImageView iv, final boolean fw) {
+final String key = file.getAbsolutePath() + "_" + tw;
+iv.setTag(key);
+Bitmap c = memCache.get(key);
+if (c != null) { applyBitmap(iv, c, fw); return; }
+iv.setImageDrawable(null);
+pool.execute(new Runnable() {
+@Override public void run() {
+if (!key.equals(iv.getTag())) return;
+BitmapFactory.Options o = new BitmapFactory.Options();
+o.inJustDecodeBounds = true;
+BitmapFactory.decodeFile(file.getAbsolutePath(), o);
+if (o.outWidth <= 0 || o.outHeight <= 0) return;
+int s = 1;
+while ((o.outWidth / s) > tw * 1.4) s *= 2;
+o.inJustDecodeBounds = false; o.inSampleSize = s; o.inPreferredConfig = Bitmap.Config.RGB_565;
+final Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath(), o);
+if (bmp != null) {
+memCache.put(key, bmp);
+uiHandler.post(new Runnable() {
+@Override public void run() { if (key.equals(iv.getTag())) applyBitmap(iv, bmp, fw); }
+});
+}
+}
+});
+}
+private void applyBitmap(ImageView iv, Bitmap bmp, boolean fw) {
+if (fw) {
+int h = (int)((float)screenW * bmp.getHeight() / bmp.getWidth());
+ViewGroup.LayoutParams lp = iv.getLayoutParams();
+if (lp != null && lp.height != h) { lp.width = screenW; lp.height = h; iv.setLayoutParams(lp); }
+}
+iv.setImageBitmap(bmp);
+}
+private class GridAdapter extends BaseAdapter {
+private int cw = screenW / 3, ch = (int)(cw * 1.45f);
+@Override public int getCount() { return pages.size(); }
+@Override public Object getItem(int i) { return pages.get(i); }
+@Override public long getItemId(int i) { return i; }
+@Override public View getView(int pos, View cv, ViewGroup p) {
+FrameLayout cell; ImageView iv; TextView num;
+if (cv == null) {
+cell = new FrameLayout(GalleryActivity.this);
+cell.setLayoutParams(new AbsListView.LayoutParams(cw, ch));
+cell.setBackgroundColor(0x55161616);
+iv = new ImageView(GalleryActivity.this);
+iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+cell.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+num = new TextView(GalleryActivity.this);
+num.setBackgroundColor(0xB8000000); num.setTextColor(0xFFCCCCCC);
+num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+num.setPadding(dp(4), dp(1), dp(4), dp(1));
+FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+nlp.setMargins(0, 0, dp(2), dp(2));
+cell.addView(num, nlp);
+} else { cell = (FrameLayout)cv; iv = (ImageView)cell.getChildAt(0); num = (TextView)cell.getChildAt(1); }
+num.setText(String.valueOf(pos + 1));
+loadBitmapAsync(pages.get(pos), cw, iv, false);
+return cell;
+}
+}
+private class ReaderAdapter extends BaseAdapter {
+@Override public int getCount() { return pages.size(); }
+@Override public Object getItem(int i) { return pages.get(i); }
+@Override public long getItemId(int i) { return i; }
+@Override public View getView(int pos, View cv, ViewGroup p) {
+ImageView iv;
+if (cv == null) {
+iv = new ImageView(GalleryActivity.this);
+iv.setScaleType(ImageView.ScaleType.FIT_XY);
+iv.setBackgroundColor(Color.TRANSPARENT);
+iv.setLayoutParams(new AbsListView.LayoutParams(screenW, (int)(screenW * 1.4f)));
+} else iv = (ImageView)cv;
+loadBitmapAsync(pages.get(pos), screenW, iv, true);
+return iv;
+}
+}
+private class ZoomLayout extends FrameLayout {
+private float scale = 1f, posX = 0f, posY = 0f, lastX = 0f, lastY = 0f;
+private boolean isScaling = false;
+private ScaleGestureDetector sgd;
+private GestureDetector gd;
+public ZoomLayout(Context ctx) {
+super(ctx);
+sgd = new ScaleGestureDetector(ctx, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+@Override public boolean onScaleBegin(ScaleGestureDetector d) { isScaling = true; return true; }
+@Override public boolean onScale(ScaleGestureDetector d) {
+float prev = scale;
+scale = Math.max(1f, Math.min(3.5f, scale * d.getScaleFactor()));
+if (scale == 1f) { posX = 0f; posY = 0f; }
+else { float f = scale / prev; posX = d.getFocusX() - (d.getFocusX() - posX) * f; posY = d.getFocusY() - (d.getFocusY() - posY) * f; clamp(); }
+invalidate(); return true;
+}
+@Override public void onScaleEnd(ScaleGestureDetector d) { isScaling = false; }
+});
+gd = new GestureDetector(ctx, new GestureDetector.SimpleOnGestureListener() {
+@Override public boolean onDoubleTap(MotionEvent e) {
+if (scale > 1.05f) resetZoom();
+else { scale = 2.2f; posX = e.getX() * (1f - scale); posY = e.getY() * (1f - scale); clamp(); invalidate(); }
+return true;
+}
+});
+}
+public void resetZoom() { scale = 1f; posX = 0f; posY = 0f; invalidate(); }
+private void clamp() {
+float minX = getWidth() * (1f - scale), minY = getHeight() * (1f - scale);
+posX = Math.max(minX, Math.min(0f, posX));
+posY = Math.max(minY, Math.min(0f, posY));
+}
+@Override public boolean dispatchTouchEvent(MotionEvent ev) {
+sgd.onTouchEvent(ev); gd.onTouchEvent(ev);
+int act = ev.getActionMasked();
+if (act == MotionEvent.ACTION_DOWN) { lastX = ev.getX(); lastY = ev.getY(); }
+else if (act == MotionEvent.ACTION_MOVE && scale > 1.01f && !isScaling && ev.getPointerCount() == 1) {
+posX += ev.getX() - lastX; posY += ev.getY() - lastY; clamp();
+lastX = ev.getX(); lastY = ev.getY(); invalidate(); return true;
+}
+if (isScaling || ev.getPointerCount() > 1) return true;
+MotionEvent tr = MotionEvent.obtain(ev);
+tr.setLocation((ev.getX() - posX) / scale, (ev.getY() - posY) / scale);
+boolean r = super.dispatchTouchEvent(tr);
+tr.recycle(); return r;
+}
+@Override protected void dispatchDraw(Canvas c) {
+c.save(); c.translate(posX, posY); c.scale(scale, scale); super.dispatchDraw(c); c.restore();
+}
+}
+}
+
+
+ФАЙЛ: assets/index.html
+==================================================
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-  html, body { font-family: sans-serif; background: #000; color: #e0e0e0; margin: 0; padding: 0; }
-  .top-panel { padding: 10px; background: #121212; }
-  .controls { display: flex; gap: 6px; margin-bottom: 8px; }
-  input { flex: 1; min-width: 0; padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 14px; }
-  select, .icon-btn { padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px; }
-  .icon-btn { font-weight: bold; padding: 8px 11px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; max-height: 185px; overflow-y: auto; padding: 6px; background: #1a1a1a; border-radius: 6px; border: 1px solid #282828; }
-  .tag { background: #2c2c2c; padding: 4px 9px; border-radius: 14px; font-size: 12px; user-select: none; border: 1px solid #444; transition: transform 0.1s ease; }
-  .tag:active { transform: scale(0.92); }
-  .tag span { color: #999; font-size: 11px; margin-left: 3px; }
-  .tag.active { background: #bb86fc; color: #000; font-weight: bold; border-color: #bb86fc; }
-  .tag.active span { color: #222; }
-  .count { font-size: 13px; color: #bbb; display: flex; justify-content: space-between; align-items: center; }
-  .reset-btn { background: none; border: 1px solid #555; color: #ccc; padding: 3px 9px; border-radius: 4px; font-size: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #000; width: 100%; }
-  .tile { position: relative; aspect-ratio: 2 / 3; background: #161616; overflow: hidden; user-select: none; transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease; }
-  .tile.pressing { transform: scale(0.88); filter: brightness(0.7); }
-  .tile.copied { box-shadow: inset 0 0 0 2px #03dac6; transform: scale(1.04); z-index: 2; }
-  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .no-cover { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #666; font-size: 9px; text-align: center; padding: 3px; word-break: break-word; }
-  #pathModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
-  #pathModal.open { display: flex; }
-  .modal-box { background: #1e1e1e; border: 1px solid #444; border-radius: 10px; padding: 16px; width: 100%; max-width: 400px; }
-  .modal-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #fff; }
-  .modal-input { width: 100%; padding: 10px; background: #121212; border: 1px solid #555; color: #fff; border-radius: 6px; font-size: 14px; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }
-  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
-  .btn-cancel { background: #333; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; }
-  .btn-save { background: #bb86fc; color: #000; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html, body { font-family: sans-serif; background: #000 url('bkg.webp') repeat fixed 0 0; color: #e0e0e0; margin: 0; padding: 0; overflow-x: hidden; }
+.top-panel { position: relative; z-index: 2; padding: 10px; background: rgba(18,18,18,.92); border-bottom: 1px solid #1f1f1f; }
+.controls { display: flex; gap: 6px; margin-bottom: 8px; }
+input[type="text"] { flex: 1; min-width: 0; padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 14px; user-select: text; -webkit-user-select: text; }
+select, .icon-btn { padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px; }
+.icon-btn { font-weight: bold; padding: 8px 11px; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; max-height: 185px; overflow-y: auto; padding: 6px; background: rgba(26,26,26,.9); border-radius: 6px; border: 1px solid #282828; }
+.tag { background: #2c2c2c; padding: 4px 9px; border-radius: 14px; font-size: 12px; user-select: none; border: 1px solid #444; }
+.tag span { color: #999; font-size: 11px; margin-left: 3px; }
+.tag.active { background: #bb86fc; color: #000; font-weight: bold; border-color: #bb86fc; }
+.tag.active span { color: #222; }
+.count { font-size: 13px; color: #bbb; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.album-sort { padding: 3px 7px; font-size: 12px; background: #1e1e1e; border: 1px solid #444; color: #ccc; border-radius: 4px; }
+.reset-btn { background: none; border: 1px solid #555; color: #ccc; padding: 3px 9px; border-radius: 4px; font-size: 12px; }
+.grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; background: transparent; width: 100%; }
+.tile { position: relative; aspect-ratio: 2/3; background: linear-gradient(180deg, #242424 0%, #141414 100%); border-radius: 2px; border: 1px solid rgba(255,255,255,.11); border-top-color: rgba(255,255,255,.22); border-bottom-color: rgba(0,0,0,.9); box-shadow: 0 2px 4px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.12); overflow: hidden; user-select: none; transition: transform .12s ease, filter .12s ease; }
+.tile::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,0) 26%, rgba(0,0,0,.22) 100%); pointer-events: none; }
+.tile.pressing { transform: scale(.9); filter: brightness(.75); }
+.tile.copied { box-shadow: 0 0 0 2px #03dac6; transform: scale(1.03); z-index: 3; }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; border-radius: 2px; }
+.no-cover { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #777; font-size: 9px; text-align: center; padding: 3px; word-break: break-word; }
+#pathModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 1000; align-items: center; justify-content: center; padding: 14px; }
+#xmlModal, #loaderModal { display: none; position: fixed; inset: 0; background: transparent; z-index: 1100; align-items: center; justify-content: center; padding: 14px; }
+#loaderModal { z-index: 1200; }
+#loaderModal.open, #pathModal.open, #xmlModal.open { display: flex; }
+.loader-box { background: #181818; border: 1px solid #444; border-radius: 12px; padding: 22px 28px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.95); }
+.spinner { width: 38px; height: 38px; border: 3px solid #2e2e2e; border-top-color: #bb86fc; border-radius: 50%; margin: 0 auto 12px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text { font-size: 14px; color: #eee; font-weight: bold; }
+.loader-sub { font-size: 12px; color: #999; margin-top: 4px; }
+.modal-box { background: #1e1e1e; border: 1px solid #444; border-radius: 10px; padding: 14px; width: 100%; max-width: 440px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 32px rgba(0,0,0,.95); }
+.modal-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #fff; }
+.paths-list { overflow-y: auto; max-height: 250px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.path-row { display: flex; align-items: center; gap: 6px; background: #141414; border: 1px solid #333; padding: 8px 6px; border-radius: 6px; width: 100%; }
+.path-cb { width: 20px; height: 20px; margin: 0; accent-color: #bb86fc; flex: 0 0 auto; }
+.path-txt { flex: 1 1 auto; min-width: 0; font-size: 12px; color: #ddd; word-break: break-all; line-height: 1.3; }
+.path-txt.off { color: #666; text-decoration: line-through; }
+.btn-xml { background: #252525; color: #03dac6; border: 1px solid #03dac6; padding: 5px 7px; border-radius: 5px; font-size: 11px; font-weight: bold; flex: 0 0 auto; }
+.btn-xml-del { background: #252525; color: #ffb74d; border: 1px solid #ffb74d; padding: 5px 7px; border-radius: 5px; font-size: 11px; font-weight: bold; flex: 0 0 auto; }
+.btn-del { background: #2c1a1a; color: #ff6b6b; border: 1px solid #552222; padding: 5px 7px; border-radius: 5px; font-size: 11px; flex: 0 0 auto; }
+.add-row { display: flex; gap: 6px; margin-bottom: 12px; width: 100%; }
+.modal-input { flex: 1; min-width: 0; padding: 9px; background: #121212; border: 1px solid #555; color: #fff; border-radius: 6px; font-size: 13px; }
+.btn-add { background: #333; color: #fff; border: 1px solid #555; padding: 0 14px; border-radius: 6px; font-size: 18px; font-weight: bold; flex: 0 0 auto; }
+.modal-btns { display: flex; gap: 8px; width: 100%; }
+.btn-cancel, .btn-save { flex: 1 1 50%; padding: 10px 8px; border-radius: 6px; font-size: 13px; text-align: center; border: none; }
+.btn-cancel { background: #333; color: #ccc; }
+.btn-save { background: #bb86fc; color: #000; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -409,136 +849,188 @@ public class MainActivity extends Activity {
   <div class="tags" id="tagsContainer"></div>
   <div class="count">
     <span id="count">Загрузка...</span>
-    <button class="reset-btn" onclick="resetTags()">Сбросить теги</button>
-  </div>
-</div>
-<div class="grid" id="results"></div>
-<div id="pathModal">
-  <div class="modal-box">
-    <div class="modal-title">Путь к папке с комиксами</div>
-    <input type="text" id="pathInput" class="modal-input">
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closePathModal()">Отмена</button>
-      <button class="btn-save" onclick="savePathModal()">Сохранить и сканировать</button>
+    <div style="display:flex;gap:6px;align-items:center">
+      <select id="albumSort" class="album-sort" onchange="changeAlbumSort()">
+        <option value="new">Новые</option>
+        <option value="old">Старые</option>
+        <option value="az">А-Я</option>
+        <option value="za">Я-А</option>
+      </select>
+      <button class="reset-btn" onclick="resetTags()">Сбросить</button>
     </div>
   </div>
 </div>
+<div class="grid" id="results"></div>
+<div id="loaderModal"><div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loaderTitle">Обновление каталога...</div><div class="loader-sub" id="loaderSub">Сканирую папки и обложки</div></div></div>
+<div id="pathModal" onclick="if(event.target===this)closePathModal()"><div class="modal-box"><div class="modal-title">Каталоги с комиксами</div><div class="paths-list" id="pathsList"></div><div class="add-row"><input type="text" id="newPathInput" class="modal-input" placeholder="/storage/emulated/0/..."><button class="btn-add" onclick="addNewPath()">+</button></div><div class="modal-btns"><button class="btn-cancel" onclick="closePathModal()">Отмена</button><button class="btn-save" onclick="savePathsAndScan()">Сохранить</button></div></div></div>
+<div id="xmlModal" onclick="if(event.target===this)closeXmlModal()"><div class="modal-box"><div class="modal-title">Записать тег в XML</div><div style="font-size:12px;color:#aaa;margin-bottom:8px;word-break:break-all" id="xmlTargetPath"></div><input type="text" id="xmlTagInput" class="modal-input" style="margin-bottom:12px" placeholder="Тег (например: ls или манга)"><div class="modal-btns"><button class="btn-cancel" onclick="closeXmlModal()">Отмена</button><button class="btn-save" onclick="runXmlGen()">Записать XML</button></div></div></div>
 <script>
-let comics = [], allTags = [], filteredList = [], renderedCount = 0;
-let selectedTags = new Set();
-
+var comics = [], allTags = [], filteredList = [], renderedCount = 0, selectedTags = new Set(), pathsList = [], xmlTarget = "";
 function changeCols() {
-  const c = document.getElementById("colsSelect").value;
+  var c = document.getElementById("colsSelect").value;
   localStorage.setItem("cols", c);
-  document.getElementById("results").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+  document.getElementById("results").style.gridTemplateColumns = "repeat(" + c + ",minmax(0,1fr))";
 }
-function openPathModal() { document.getElementById("pathInput").value = Android.getPath(); document.getElementById("pathModal").classList.add("open"); }
+function changeAlbumSort() { localStorage.setItem("albumSort", document.getElementById("albumSort").value); renderComics(); }
+function openPathModal() {
+  pathsList = JSON.parse(Android.getPathsJson() || "[]");
+  renderPathsList();
+  document.getElementById("pathModal").classList.add("open");
+}
 function closePathModal() { document.getElementById("pathModal").classList.remove("open"); }
-function savePathModal() {
-  const val = document.getElementById("pathInput").value.trim();
-  if (val) { Android.setPath(val); closePathModal(); rescan(); }
+function renderPathsList() {
+  var box = document.getElementById("pathsList");
+  box.innerHTML = "";
+  pathsList.forEach(function(item, idx) {
+    var row = document.createElement("div"); row.className = "path-row";
+    var cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "path-cb"; cb.checked = item.enabled !== false;
+    cb.onchange = function() { pathsList[idx].enabled = cb.checked; renderPathsList(); };
+    var txt = document.createElement("div"); txt.className = "path-txt" + (cb.checked ? "" : " off"); txt.textContent = item.path;
+    var bXml = document.createElement("button"); bXml.className = "btn-xml"; bXml.textContent = "+XML";
+    bXml.onclick = function() { openXmlModal(item.path); };
+    var bXmlDel = document.createElement("button"); bXmlDel.className = "btn-xml-del"; bXmlDel.textContent = "-XML";
+    bXmlDel.onclick = function() { runXmlDel(item.path); };
+    var bDel = document.createElement("button"); bDel.className = "btn-del"; bDel.textContent = "✕";
+    bDel.onclick = function() { pathsList.splice(idx, 1); renderPathsList(); };
+    row.appendChild(cb); row.appendChild(txt); row.appendChild(bXml); row.appendChild(bXmlDel); row.appendChild(bDel);
+    box.appendChild(row);
+  });
 }
-function buildData(rawJson) {
-  comics = JSON.parse(rawJson || "[]");
-  const counts = {};
-  comics.forEach(c => (c.tags || []).forEach(t => counts[t] = (counts[t] || 0) + 1));
-  allTags = Object.keys(counts).map(k => ({ name: k, count: counts[k] }));
-  renderTags();
-  renderComics();
+function addNewPath() {
+  var inp = document.getElementById("newPathInput"), v = inp.value.trim();
+  if (!v) return;
+  pathsList.push({ path: v, enabled: true }); inp.value = ""; renderPathsList();
+}
+function savePathsAndScan() {
+  var inp = document.getElementById("newPathInput"), v = inp.value.trim();
+  if (v) { pathsList.push({ path: v, enabled: true }); inp.value = ""; }
+  Android.savePathsJson(JSON.stringify(pathsList));
+  closePathModal(); rescan();
+}
+function openXmlModal(p) {
+  xmlTarget = p;
+  document.getElementById("xmlTargetPath").textContent = p;
+  document.getElementById("xmlTagInput").value = "";
+  document.getElementById("xmlModal").classList.add("open");
+}
+function closeXmlModal() { document.getElementById("xmlModal").classList.remove("open"); }
+function runXmlGen() {
+  var tag = document.getElementById("xmlTagInput").value.trim();
+  closeXmlModal();
+  document.getElementById("loaderTitle").textContent = "Запись XML...";
+  document.getElementById("loaderSub").textContent = "Применяю тег: " + (tag || "unknown");
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.overwriteCustomXmlForDir(xmlTarget, tag); }, 50);
+}
+function runXmlDel(p) {
+  document.getElementById("loaderTitle").textContent = "Очистка XML...";
+  document.getElementById("loaderSub").textContent = "Удаляю кастомные XML...";
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.deleteCustomXmlForDir(p); }, 50);
+}
+function onXmlGenComplete(cnt) {
+  document.getElementById("loaderModal").classList.remove("open");
+}
+function buildData(raw) {
+  comics = JSON.parse(raw || "[]");
+  var counts = {};
+  for (var i = 0; i < comics.length; i++) {
+    var ts = comics[i].tags || [];
+    for (var j = 0; j < ts.length; j++) counts[ts[j]] = (counts[ts[j]] || 0) + 1;
+  }
+  allTags = Object.keys(counts).map(function(k) { return { name: k, count: counts[k] }; });
+  renderTags(); renderComics();
 }
 function rescan() {
-  document.getElementById("count").textContent = "Нарезаю легкие обложки...";
-  setTimeout(() => buildData(Android.scanComics()), 50);
+  document.getElementById("loaderTitle").textContent = "Обновление каталога...";
+  document.getElementById("loaderSub").textContent = "Сканирую папки и обложки...";
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.startScanAsync(); }, 60);
 }
+function onScanProgress(cnt) { document.getElementById("loaderSub").textContent = "Найдено папок: " + cnt; }
+function onScanComplete() { document.getElementById("loaderModal").classList.remove("open"); buildData(Android.loadCache()); }
 function renderTags() {
-  const filter = document.getElementById("tagSearch").value.toLowerCase();
-  const sortMode = document.getElementById("sortMode").value;
-  const container = document.getElementById("tagsContainer");
-  container.innerHTML = "";
-  let filtered = allTags.filter(t => t.name.toLowerCase().includes(filter));
-  if (sortMode === "pop") filtered.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  else filtered.sort((a, b) => a.name.localeCompare(b.name));
-  filtered.forEach(tagObj => {
-    const span = document.createElement("span");
-    span.className = "tag" + (selectedTags.has(tagObj.name) ? " active" : "");
-    span.innerHTML = `${tagObj.name}<span>(${tagObj.count})</span>`;
-    span.onclick = () => {
-      if (selectedTags.has(tagObj.name)) selectedTags.delete(tagObj.name);
-      else selectedTags.add(tagObj.name);
-      renderTags();
-      renderComics();
-    };
-    container.appendChild(span);
+  var f = document.getElementById("tagSearch").value.toLowerCase(), s = document.getElementById("sortMode").value, box = document.getElementById("tagsContainer");
+  box.innerHTML = "";
+  var list = allTags.filter(function(t) { return t.name.toLowerCase().indexOf(f) !== -1; });
+  if (s === "pop") list.sort(function(a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+  else list.sort(function(a, b) { return a.name.localeCompare(b.name); });
+  list.forEach(function(o) {
+    var sp = document.createElement("span");
+    sp.className = "tag" + (selectedTags.has(o.name) ? " active" : "");
+    sp.innerHTML = o.name + "<span>(" + o.count + ")</span>";
+    sp.onclick = function() { selectedTags.has(o.name) ? selectedTags.delete(o.name) : selectedTags.add(o.name); renderTags(); renderComics(); };
+    box.appendChild(sp);
   });
 }
 function resetTags() { selectedTags.clear(); document.getElementById("tagSearch").value = ""; renderTags(); renderComics(); }
-
 function renderComics() {
-  const results = document.getElementById("results");
-  results.innerHTML = "";
-  renderedCount = 0;
-  filteredList = comics.filter(c => {
+  var res = document.getElementById("results"), as = document.getElementById("albumSort").value;
+  res.innerHTML = ""; renderedCount = 0;
+  filteredList = comics.filter(function(c) {
     if (selectedTags.size === 0) return true;
-    for (let t of selectedTags) if (!c.tags.includes(t)) return false;
-    return true;
+    var ok = true;
+    selectedTags.forEach(function(t) { if ((c.tags || []).indexOf(t) === -1) ok = false; });
+    return ok;
   });
+  if (as === "new") filteredList.sort(function(a, b) { return (b.mtime || 0) - (a.mtime || 0) || a.folder.localeCompare(b.folder); });
+  else if (as === "old") filteredList.sort(function(a, b) { return (a.mtime || 0) - (b.mtime || 0) || a.folder.localeCompare(b.folder); });
+  else if (as === "za") filteredList.sort(function(a, b) { return b.folder.localeCompare(a.folder); });
+  else filteredList.sort(function(a, b) { return a.folder.localeCompare(b.folder); });
   document.getElementById("count").textContent = "Папок: " + filteredList.length;
   appendBatch(120);
 }
-
-function appendBatch(batchSize) {
-  const results = document.getElementById("results");
-  const end = Math.min(renderedCount + batchSize, filteredList.length);
-  for (let i = renderedCount; i < end; i++) {
-    const c = filteredList[i];
-    const tile = document.createElement("div");
-    tile.className = "tile";
-    if (c.cover) {
-      const img = document.createElement("img");
-      img.src = c.cover;
-      tile.appendChild(img);
-    } else {
-      const div = document.createElement("div");
-      div.className = "no-cover";
-      div.textContent = c.folder;
-      tile.appendChild(div);
-    }
-    let pressTimer = null, isLongPress = false;
-    const startPress = () => {
-      isLongPress = false;
-      tile.classList.add("pressing");
-      pressTimer = setTimeout(() => {
-        isLongPress = true;
-        tile.classList.remove("pressing");
-        tile.classList.add("copied");
-        setTimeout(() => tile.classList.remove("copied"), 350);
-        Android.copyPath(c.path);
-      }, 450);
-    };
-    const cancelPress = () => { clearTimeout(pressTimer); tile.classList.remove("pressing"); };
-    tile.oncontextmenu = e => e.preventDefault();
-    tile.addEventListener("touchstart", startPress, {passive: true});
-    tile.addEventListener("touchend", cancelPress);
-    tile.addEventListener("touchmove", cancelPress);
-    tile.onclick = () => { if (!isLongPress) Android.openComic(c.path, c.orig); };
-    results.appendChild(tile);
+function makeFallback(n) { var d = document.createElement("div"); d.className = "no-cover"; d.textContent = n; return d; }
+function appendBatch(n) {
+  var res = document.getElementById("results"), end = Math.min(renderedCount + n, filteredList.length);
+  for (var i = renderedCount; i < end; i++) {
+    (function(c) {
+      var tile = document.createElement("div"); tile.className = "tile";
+      if (c.cover || c.orig) {
+        var img = document.createElement("img"); img.src = c.cover || c.orig;
+        img.onerror = function() { if (c.orig && img.src !== c.orig) img.src = c.orig; else { tile.innerHTML = ""; tile.appendChild(makeFallback(c.folder)); } };
+        tile.appendChild(img);
+      } else tile.appendChild(makeFallback(c.folder));
+      var pt = null, lp = false;
+      var start = function() {
+        lp = false; tile.classList.add("pressing");
+        pt = setTimeout(function() {
+          lp = true; tile.classList.remove("pressing"); tile.classList.add("copied");
+          setTimeout(function() { tile.classList.remove("copied"); }, 350);
+          Android.copyPath(c.path);
+        }, 450);
+      };
+      var cancel = function() { clearTimeout(pt); tile.classList.remove("pressing"); };
+      tile.oncontextmenu = function(e) { e.preventDefault(); };
+      tile.addEventListener("touchstart", start, { passive: true });
+      tile.addEventListener("touchend", cancel);
+      tile.addEventListener("touchmove", cancel);
+      tile.onclick = function() { if (!lp) Android.openGallery(c.path, c.folder); };
+      res.appendChild(tile);
+    })(filteredList[i]);
   }
   renderedCount = end;
 }
-
-window.onscroll = () => {
-  if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600) {
-    if (renderedCount < filteredList.length) appendBatch(100);
+function handleBack() {
+  if (document.getElementById("xmlModal").classList.contains("open")) { closeXmlModal(); return true; }
+  if (document.getElementById("pathModal").classList.contains("open")) { closePathModal(); return true; }
+  return false;
+}
+window.onscroll = function() { if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600 && renderedCount < filteredList.length) appendBatch(100); };
+(function(){var i=new Image();i.onload=function(){document.body.style.backgroundSize=(i.naturalWidth*0.5)+"px "+(i.naturalHeight*0.5)+"px";};i.src="bkg.webp";})();
+window.onload = function() {
+  var c = localStorage.getItem("cols");
+  if (c) { document.getElementById("colsSelect").value = c; changeCols(); }
+  var as = localStorage.getItem("albumSort");
+  if (as) document.getElementById("albumSort").value = as;
+  if (typeof Android !== "undefined") {
+    var cached = Android.loadCache();
+    if (cached && cached.length > 2) buildData(cached);
+    else rescan();
   }
-};
-
-window.onload = () => {
-  const savedCols = localStorage.getItem("cols");
-  if (savedCols) { document.getElementById("colsSelect").value = savedCols; changeCols(); }
-  const cached = Android.loadCache();
-  if (cached && cached.length > 2) buildData(cached);
-  else rescan();
 };
 </script>
 </body>
 </html>
+
+

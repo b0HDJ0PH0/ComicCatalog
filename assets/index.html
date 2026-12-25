@@ -2,37 +2,56 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-  html, body { font-family: sans-serif; background: #000; color: #e0e0e0; margin: 0; padding: 0; }
-  .top-panel { padding: 10px; background: #121212; }
-  .controls { display: flex; gap: 6px; margin-bottom: 8px; }
-  input { flex: 1; min-width: 0; padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 14px; }
-  select, .icon-btn { padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px; }
-  .icon-btn { font-weight: bold; padding: 8px 11px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; max-height: 185px; overflow-y: auto; padding: 6px; background: #1a1a1a; border-radius: 6px; border: 1px solid #282828; }
-  .tag { background: #2c2c2c; padding: 4px 9px; border-radius: 14px; font-size: 12px; user-select: none; border: 1px solid #444; transition: transform 0.1s ease; }
-  .tag:active { transform: scale(0.92); }
-  .tag span { color: #999; font-size: 11px; margin-left: 3px; }
-  .tag.active { background: #bb86fc; color: #000; font-weight: bold; border-color: #bb86fc; }
-  .tag.active span { color: #222; }
-  .count { font-size: 13px; color: #bbb; display: flex; justify-content: space-between; align-items: center; }
-  .reset-btn { background: none; border: 1px solid #555; color: #ccc; padding: 3px 9px; border-radius: 4px; font-size: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #000; width: 100%; }
-  .tile { position: relative; aspect-ratio: 2 / 3; background: #161616; overflow: hidden; user-select: none; transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease; }
-  .tile.pressing { transform: scale(0.88); filter: brightness(0.7); }
-  .tile.copied { box-shadow: inset 0 0 0 2px #03dac6; transform: scale(1.04); z-index: 2; }
-  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .no-cover { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #666; font-size: 9px; text-align: center; padding: 3px; word-break: break-word; }
-  #pathModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
-  #pathModal.open { display: flex; }
-  .modal-box { background: #1e1e1e; border: 1px solid #444; border-radius: 10px; padding: 16px; width: 100%; max-width: 400px; }
-  .modal-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #fff; }
-  .modal-input { width: 100%; padding: 10px; background: #121212; border: 1px solid #555; color: #fff; border-radius: 6px; font-size: 14px; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }
-  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
-  .btn-cancel { background: #333; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px; font-size: 13px; }
-  .btn-save { background: #bb86fc; color: #000; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html, body { font-family: sans-serif; background: #000 url('bkg.webp') repeat fixed 0 0; color: #e0e0e0; margin: 0; padding: 0; overflow-x: hidden; }
+.top-panel { position: relative; z-index: 2; padding: 10px; background: rgba(18,18,18,.92); border-bottom: 1px solid #1f1f1f; }
+.controls { display: flex; gap: 6px; margin-bottom: 8px; }
+input[type="text"] { flex: 1; min-width: 0; padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 14px; user-select: text; -webkit-user-select: text; }
+select, .icon-btn { padding: 8px; background: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px; }
+.icon-btn { font-weight: bold; padding: 8px 11px; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; max-height: 185px; overflow-y: auto; padding: 6px; background: rgba(26,26,26,.9); border-radius: 6px; border: 1px solid #282828; }
+.tag { background: #2c2c2c; padding: 4px 9px; border-radius: 14px; font-size: 12px; user-select: none; border: 1px solid #444; }
+.tag span { color: #999; font-size: 11px; margin-left: 3px; }
+.tag.active { background: #bb86fc; color: #000; font-weight: bold; border-color: #bb86fc; }
+.tag.active span { color: #222; }
+.count { font-size: 13px; color: #bbb; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.album-sort { padding: 3px 7px; font-size: 12px; background: #1e1e1e; border: 1px solid #444; color: #ccc; border-radius: 4px; }
+.reset-btn { background: none; border: 1px solid #555; color: #ccc; padding: 3px 9px; border-radius: 4px; font-size: 12px; }
+.grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; background: transparent; width: 100%; }
+.tile { position: relative; aspect-ratio: 2/3; background: linear-gradient(180deg, #242424 0%, #141414 100%); border-radius: 2px; border: 1px solid rgba(255,255,255,.11); border-top-color: rgba(255,255,255,.22); border-bottom-color: rgba(0,0,0,.9); box-shadow: 0 2px 4px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.12); overflow: hidden; user-select: none; transition: transform .12s ease, filter .12s ease; }
+.tile::after { content: ""; position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,0) 26%, rgba(0,0,0,.22) 100%); pointer-events: none; }
+.tile.pressing { transform: scale(.9); filter: brightness(.75); }
+.tile.copied { box-shadow: 0 0 0 2px #03dac6; transform: scale(1.03); z-index: 3; }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; border-radius: 2px; }
+.no-cover { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #777; font-size: 9px; text-align: center; padding: 3px; word-break: break-word; }
+#pathModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 1000; align-items: center; justify-content: center; padding: 14px; }
+#xmlModal, #loaderModal { display: none; position: fixed; inset: 0; background: transparent; z-index: 1100; align-items: center; justify-content: center; padding: 14px; }
+#loaderModal { z-index: 1200; }
+#loaderModal.open, #pathModal.open, #xmlModal.open { display: flex; }
+.loader-box { background: #181818; border: 1px solid #444; border-radius: 12px; padding: 22px 28px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.95); }
+.spinner { width: 38px; height: 38px; border: 3px solid #2e2e2e; border-top-color: #bb86fc; border-radius: 50%; margin: 0 auto 12px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text { font-size: 14px; color: #eee; font-weight: bold; }
+.loader-sub { font-size: 12px; color: #999; margin-top: 4px; }
+.modal-box { background: #1e1e1e; border: 1px solid #444; border-radius: 10px; padding: 14px; width: 100%; max-width: 440px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 32px rgba(0,0,0,.95); }
+.modal-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #fff; }
+.paths-list { overflow-y: auto; max-height: 250px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.path-row { display: flex; align-items: center; gap: 6px; background: #141414; border: 1px solid #333; padding: 8px 6px; border-radius: 6px; width: 100%; }
+.path-cb { width: 20px; height: 20px; margin: 0; accent-color: #bb86fc; flex: 0 0 auto; }
+.path-txt { flex: 1 1 auto; min-width: 0; font-size: 12px; color: #ddd; word-break: break-all; line-height: 1.3; }
+.path-txt.off { color: #666; text-decoration: line-through; }
+.btn-xml { background: #252525; color: #03dac6; border: 1px solid #03dac6; padding: 5px 7px; border-radius: 5px; font-size: 11px; font-weight: bold; flex: 0 0 auto; }
+.btn-xml-del { background: #252525; color: #ffb74d; border: 1px solid #ffb74d; padding: 5px 7px; border-radius: 5px; font-size: 11px; font-weight: bold; flex: 0 0 auto; }
+.btn-del { background: #2c1a1a; color: #ff6b6b; border: 1px solid #552222; padding: 5px 7px; border-radius: 5px; font-size: 11px; flex: 0 0 auto; }
+.add-row { display: flex; gap: 6px; margin-bottom: 12px; width: 100%; }
+.modal-input { flex: 1; min-width: 0; padding: 9px; background: #121212; border: 1px solid #555; color: #fff; border-radius: 6px; font-size: 13px; }
+.btn-add { background: #333; color: #fff; border: 1px solid #555; padding: 0 14px; border-radius: 6px; font-size: 18px; font-weight: bold; flex: 0 0 auto; }
+.modal-btns { display: flex; gap: 8px; width: 100%; }
+.btn-cancel, .btn-save { flex: 1 1 50%; padding: 10px 8px; border-radius: 6px; font-size: 13px; text-align: center; border: none; }
+.btn-cancel { background: #333; color: #ccc; }
+.btn-save { background: #bb86fc; color: #000; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -56,135 +75,185 @@
   <div class="tags" id="tagsContainer"></div>
   <div class="count">
     <span id="count">Загрузка...</span>
-    <button class="reset-btn" onclick="resetTags()">Сбросить теги</button>
-  </div>
-</div>
-<div class="grid" id="results"></div>
-<div id="pathModal">
-  <div class="modal-box">
-    <div class="modal-title">Путь к папке с комиксами</div>
-    <input type="text" id="pathInput" class="modal-input">
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closePathModal()">Отмена</button>
-      <button class="btn-save" onclick="savePathModal()">Сохранить и сканировать</button>
+    <div style="display:flex;gap:6px;align-items:center">
+      <select id="albumSort" class="album-sort" onchange="changeAlbumSort()">
+        <option value="new">Новые</option>
+        <option value="old">Старые</option>
+        <option value="az">А-Я</option>
+        <option value="za">Я-А</option>
+      </select>
+      <button class="reset-btn" onclick="resetTags()">Сбросить</button>
     </div>
   </div>
 </div>
+<div class="grid" id="results"></div>
+<div id="loaderModal"><div class="loader-box"><div class="spinner"></div><div class="loader-text" id="loaderTitle">Обновление каталога...</div><div class="loader-sub" id="loaderSub">Сканирую папки и обложки</div></div></div>
+<div id="pathModal" onclick="if(event.target===this)closePathModal()"><div class="modal-box"><div class="modal-title">Каталоги с комиксами</div><div class="paths-list" id="pathsList"></div><div class="add-row"><input type="text" id="newPathInput" class="modal-input" placeholder="/storage/emulated/0/..."><button class="btn-add" onclick="addNewPath()">+</button></div><div class="modal-btns"><button class="btn-cancel" onclick="closePathModal()">Отмена</button><button class="btn-save" onclick="savePathsAndScan()">Сохранить</button></div></div></div>
+<div id="xmlModal" onclick="if(event.target===this)closeXmlModal()"><div class="modal-box"><div class="modal-title">Записать тег в XML</div><div style="font-size:12px;color:#aaa;margin-bottom:8px;word-break:break-all" id="xmlTargetPath"></div><input type="text" id="xmlTagInput" class="modal-input" style="margin-bottom:12px" placeholder="Тег (например: ls или манга)"><div class="modal-btns"><button class="btn-cancel" onclick="closeXmlModal()">Отмена</button><button class="btn-save" onclick="runXmlGen()">Записать XML</button></div></div></div>
 <script>
-let comics = [], allTags = [], filteredList = [], renderedCount = 0;
-let selectedTags = new Set();
-
+var comics = [], allTags = [], filteredList = [], renderedCount = 0, selectedTags = new Set(), pathsList = [], xmlTarget = "";
 function changeCols() {
-  const c = document.getElementById("colsSelect").value;
+  var c = document.getElementById("colsSelect").value;
   localStorage.setItem("cols", c);
-  document.getElementById("results").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+  document.getElementById("results").style.gridTemplateColumns = "repeat(" + c + ",minmax(0,1fr))";
 }
-function openPathModal() { document.getElementById("pathInput").value = Android.getPath(); document.getElementById("pathModal").classList.add("open"); }
+function changeAlbumSort() { localStorage.setItem("albumSort", document.getElementById("albumSort").value); renderComics(); }
+function openPathModal() {
+  pathsList = JSON.parse(Android.getPathsJson() || "[]");
+  renderPathsList();
+  document.getElementById("pathModal").classList.add("open");
+}
 function closePathModal() { document.getElementById("pathModal").classList.remove("open"); }
-function savePathModal() {
-  const val = document.getElementById("pathInput").value.trim();
-  if (val) { Android.setPath(val); closePathModal(); rescan(); }
+function renderPathsList() {
+  var box = document.getElementById("pathsList");
+  box.innerHTML = "";
+  pathsList.forEach(function(item, idx) {
+    var row = document.createElement("div"); row.className = "path-row";
+    var cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "path-cb"; cb.checked = item.enabled !== false;
+    cb.onchange = function() { pathsList[idx].enabled = cb.checked; renderPathsList(); };
+    var txt = document.createElement("div"); txt.className = "path-txt" + (cb.checked ? "" : " off"); txt.textContent = item.path;
+    var bXml = document.createElement("button"); bXml.className = "btn-xml"; bXml.textContent = "+XML";
+    bXml.onclick = function() { openXmlModal(item.path); };
+    var bXmlDel = document.createElement("button"); bXmlDel.className = "btn-xml-del"; bXmlDel.textContent = "-XML";
+    bXmlDel.onclick = function() { runXmlDel(item.path); };
+    var bDel = document.createElement("button"); bDel.className = "btn-del"; bDel.textContent = "✕";
+    bDel.onclick = function() { pathsList.splice(idx, 1); renderPathsList(); };
+    row.appendChild(cb); row.appendChild(txt); row.appendChild(bXml); row.appendChild(bXmlDel); row.appendChild(bDel);
+    box.appendChild(row);
+  });
 }
-function buildData(rawJson) {
-  comics = JSON.parse(rawJson || "[]");
-  const counts = {};
-  comics.forEach(c => (c.tags || []).forEach(t => counts[t] = (counts[t] || 0) + 1));
-  allTags = Object.keys(counts).map(k => ({ name: k, count: counts[k] }));
-  renderTags();
-  renderComics();
+function addNewPath() {
+  var inp = document.getElementById("newPathInput"), v = inp.value.trim();
+  if (!v) return;
+  pathsList.push({ path: v, enabled: true }); inp.value = ""; renderPathsList();
+}
+function savePathsAndScan() {
+  var inp = document.getElementById("newPathInput"), v = inp.value.trim();
+  if (v) { pathsList.push({ path: v, enabled: true }); inp.value = ""; }
+  Android.savePathsJson(JSON.stringify(pathsList));
+  closePathModal(); rescan();
+}
+function openXmlModal(p) {
+  xmlTarget = p;
+  document.getElementById("xmlTargetPath").textContent = p;
+  document.getElementById("xmlTagInput").value = "";
+  document.getElementById("xmlModal").classList.add("open");
+}
+function closeXmlModal() { document.getElementById("xmlModal").classList.remove("open"); }
+function runXmlGen() {
+  var tag = document.getElementById("xmlTagInput").value.trim();
+  closeXmlModal();
+  document.getElementById("loaderTitle").textContent = "Запись XML...";
+  document.getElementById("loaderSub").textContent = "Применяю тег: " + (tag || "unknown");
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.overwriteCustomXmlForDir(xmlTarget, tag); }, 50);
+}
+function runXmlDel(p) {
+  document.getElementById("loaderTitle").textContent = "Очистка XML...";
+  document.getElementById("loaderSub").textContent = "Удаляю кастомные XML...";
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.deleteCustomXmlForDir(p); }, 50);
+}
+function onXmlGenComplete(cnt) {
+  document.getElementById("loaderModal").classList.remove("open");
+}
+function buildData(raw) {
+  comics = JSON.parse(raw || "[]");
+  var counts = {};
+  for (var i = 0; i < comics.length; i++) {
+    var ts = comics[i].tags || [];
+    for (var j = 0; j < ts.length; j++) counts[ts[j]] = (counts[ts[j]] || 0) + 1;
+  }
+  allTags = Object.keys(counts).map(function(k) { return { name: k, count: counts[k] }; });
+  renderTags(); renderComics();
 }
 function rescan() {
-  document.getElementById("count").textContent = "Нарезаю легкие обложки...";
-  setTimeout(() => buildData(Android.scanComics()), 50);
+  document.getElementById("loaderTitle").textContent = "Обновление каталога...";
+  document.getElementById("loaderSub").textContent = "Сканирую папки и обложки...";
+  document.getElementById("loaderModal").classList.add("open");
+  setTimeout(function() { Android.startScanAsync(); }, 60);
 }
+function onScanProgress(cnt) { document.getElementById("loaderSub").textContent = "Найдено папок: " + cnt; }
+function onScanComplete() { document.getElementById("loaderModal").classList.remove("open"); buildData(Android.loadCache()); }
 function renderTags() {
-  const filter = document.getElementById("tagSearch").value.toLowerCase();
-  const sortMode = document.getElementById("sortMode").value;
-  const container = document.getElementById("tagsContainer");
-  container.innerHTML = "";
-  let filtered = allTags.filter(t => t.name.toLowerCase().includes(filter));
-  if (sortMode === "pop") filtered.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  else filtered.sort((a, b) => a.name.localeCompare(b.name));
-  filtered.forEach(tagObj => {
-    const span = document.createElement("span");
-    span.className = "tag" + (selectedTags.has(tagObj.name) ? " active" : "");
-    span.innerHTML = `${tagObj.name}<span>(${tagObj.count})</span>`;
-    span.onclick = () => {
-      if (selectedTags.has(tagObj.name)) selectedTags.delete(tagObj.name);
-      else selectedTags.add(tagObj.name);
-      renderTags();
-      renderComics();
-    };
-    container.appendChild(span);
+  var f = document.getElementById("tagSearch").value.toLowerCase(), s = document.getElementById("sortMode").value, box = document.getElementById("tagsContainer");
+  box.innerHTML = "";
+  var list = allTags.filter(function(t) { return t.name.toLowerCase().indexOf(f) !== -1; });
+  if (s === "pop") list.sort(function(a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+  else list.sort(function(a, b) { return a.name.localeCompare(b.name); });
+  list.forEach(function(o) {
+    var sp = document.createElement("span");
+    sp.className = "tag" + (selectedTags.has(o.name) ? " active" : "");
+    sp.innerHTML = o.name + "<span>(" + o.count + ")</span>";
+    sp.onclick = function() { selectedTags.has(o.name) ? selectedTags.delete(o.name) : selectedTags.add(o.name); renderTags(); renderComics(); };
+    box.appendChild(sp);
   });
 }
 function resetTags() { selectedTags.clear(); document.getElementById("tagSearch").value = ""; renderTags(); renderComics(); }
-
 function renderComics() {
-  const results = document.getElementById("results");
-  results.innerHTML = "";
-  renderedCount = 0;
-  filteredList = comics.filter(c => {
+  var res = document.getElementById("results"), as = document.getElementById("albumSort").value;
+  res.innerHTML = ""; renderedCount = 0;
+  filteredList = comics.filter(function(c) {
     if (selectedTags.size === 0) return true;
-    for (let t of selectedTags) if (!c.tags.includes(t)) return false;
-    return true;
+    var ok = true;
+    selectedTags.forEach(function(t) { if ((c.tags || []).indexOf(t) === -1) ok = false; });
+    return ok;
   });
+  if (as === "new") filteredList.sort(function(a, b) { return (b.mtime || 0) - (a.mtime || 0) || a.folder.localeCompare(b.folder); });
+  else if (as === "old") filteredList.sort(function(a, b) { return (a.mtime || 0) - (b.mtime || 0) || a.folder.localeCompare(b.folder); });
+  else if (as === "za") filteredList.sort(function(a, b) { return b.folder.localeCompare(a.folder); });
+  else filteredList.sort(function(a, b) { return a.folder.localeCompare(b.folder); });
   document.getElementById("count").textContent = "Папок: " + filteredList.length;
   appendBatch(120);
 }
-
-function appendBatch(batchSize) {
-  const results = document.getElementById("results");
-  const end = Math.min(renderedCount + batchSize, filteredList.length);
-  for (let i = renderedCount; i < end; i++) {
-    const c = filteredList[i];
-    const tile = document.createElement("div");
-    tile.className = "tile";
-    if (c.cover) {
-      const img = document.createElement("img");
-      img.src = c.cover;
-      tile.appendChild(img);
-    } else {
-      const div = document.createElement("div");
-      div.className = "no-cover";
-      div.textContent = c.folder;
-      tile.appendChild(div);
-    }
-    let pressTimer = null, isLongPress = false;
-    const startPress = () => {
-      isLongPress = false;
-      tile.classList.add("pressing");
-      pressTimer = setTimeout(() => {
-        isLongPress = true;
-        tile.classList.remove("pressing");
-        tile.classList.add("copied");
-        setTimeout(() => tile.classList.remove("copied"), 350);
-        Android.copyPath(c.path);
-      }, 450);
-    };
-    const cancelPress = () => { clearTimeout(pressTimer); tile.classList.remove("pressing"); };
-    tile.oncontextmenu = e => e.preventDefault();
-    tile.addEventListener("touchstart", startPress, {passive: true});
-    tile.addEventListener("touchend", cancelPress);
-    tile.addEventListener("touchmove", cancelPress);
-    tile.onclick = () => { if (!isLongPress) Android.openComic(c.path, c.orig); };
-    results.appendChild(tile);
+function makeFallback(n) { var d = document.createElement("div"); d.className = "no-cover"; d.textContent = n; return d; }
+function appendBatch(n) {
+  var res = document.getElementById("results"), end = Math.min(renderedCount + n, filteredList.length);
+  for (var i = renderedCount; i < end; i++) {
+    (function(c) {
+      var tile = document.createElement("div"); tile.className = "tile";
+      if (c.cover || c.orig) {
+        var img = document.createElement("img"); img.src = c.cover || c.orig;
+        img.onerror = function() { if (c.orig && img.src !== c.orig) img.src = c.orig; else { tile.innerHTML = ""; tile.appendChild(makeFallback(c.folder)); } };
+        tile.appendChild(img);
+      } else tile.appendChild(makeFallback(c.folder));
+      var pt = null, lp = false;
+      var start = function() {
+        lp = false; tile.classList.add("pressing");
+        pt = setTimeout(function() {
+          lp = true; tile.classList.remove("pressing"); tile.classList.add("copied");
+          setTimeout(function() { tile.classList.remove("copied"); }, 350);
+          Android.copyPath(c.path);
+        }, 450);
+      };
+      var cancel = function() { clearTimeout(pt); tile.classList.remove("pressing"); };
+      tile.oncontextmenu = function(e) { e.preventDefault(); };
+      tile.addEventListener("touchstart", start, { passive: true });
+      tile.addEventListener("touchend", cancel);
+      tile.addEventListener("touchmove", cancel);
+      tile.onclick = function() { if (!lp) Android.openGallery(c.path, c.folder); };
+      res.appendChild(tile);
+    })(filteredList[i]);
   }
   renderedCount = end;
 }
-
-window.onscroll = () => {
-  if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600) {
-    if (renderedCount < filteredList.length) appendBatch(100);
+function handleBack() {
+  if (document.getElementById("xmlModal").classList.contains("open")) { closeXmlModal(); return true; }
+  if (document.getElementById("pathModal").classList.contains("open")) { closePathModal(); return true; }
+  return false;
+}
+window.onscroll = function() { if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600 && renderedCount < filteredList.length) appendBatch(100); };
+(function(){var i=new Image();i.onload=function(){document.body.style.backgroundSize=(i.naturalWidth*0.5)+"px "+(i.naturalHeight*0.5)+"px";};i.src="bkg.webp";})();
+window.onload = function() {
+  var c = localStorage.getItem("cols");
+  if (c) { document.getElementById("colsSelect").value = c; changeCols(); }
+  var as = localStorage.getItem("albumSort");
+  if (as) document.getElementById("albumSort").value = as;
+  if (typeof Android !== "undefined") {
+    var cached = Android.loadCache();
+    if (cached && cached.length > 2) buildData(cached);
+    else rescan();
   }
-};
-
-window.onload = () => {
-  const savedCols = localStorage.getItem("cols");
-  if (savedCols) { document.getElementById("colsSelect").value = savedCols; changeCols(); }
-  const cached = Android.loadCache();
-  if (cached && cached.length > 2) buildData(cached);
-  else rescan();
 };
 </script>
 </body>

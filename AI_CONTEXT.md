@@ -26,3 +26,10 @@ cd ~/ComicApp && rm -rf build/obj build/apk build/unsigned.apk build/res.zip && 
 ## 5. План на следующий сеанс (v1.2)
 1. Починить баг с отображением/позиционированием фона bkg.webp (в index.html и GalleryActivity.java).
 2. Дальнейшие улучшения по запросу пользователя.
+
+## 6. История версий (из v1.0)
+- В v1.0 использовался запуск внешнего CDisplayEx (com.progdigy.cdisplay) через Intent с типом application/x-cbz и StrictMode.disableDeathOnFileUriExposure(), а также автогенерация comickinfo_custom.xml при сканировании.
+- Важные технические заметки из v1.0 (актуальны всегда):
+  * В lib/android.jar лежит урезанный android-24.jar (3.2 МБ) — не использовать лямбды, API 26+ вызывать через Reflection, а при сборке aapt2 обязательно указывать -I /system/framework/framework-res.apk.
+  * Не использовать JS prompt() в WebView — только кастомные HTML-модалки.
+  * Белая вспышка при старте лечится только связкой Theme.Black.NoTitleBar в манифесте + webView.setBackgroundColor(0xFF000000).

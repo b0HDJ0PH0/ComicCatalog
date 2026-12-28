@@ -2,3 +2,5 @@ build/
 lib/
 *.apk
 *.keystore
+# Local AI memory dumps
+DUMPS/

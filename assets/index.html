@@ -19,9 +19,11 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
 .tags{display:flex;flex-wrap:wrap;gap:5px;max-height:175px;overflow-y:auto;padding:6px;background:rgba(26,26,26,.9);border-radius:6px;border:1px solid #282828;}
 .tags:empty{display:none;}
 .tag{background:#2c2c2c;padding:4px 9px;border-radius:14px;font-size:12px;user-select:none;border:1px solid #555;}
-.tag.t-g{border-color:#81c784;}
-.tag.t-p{border-color:#fff176;}
-.tag.t-w{border-color:#555;}
+.tag.t-g{border-color:#555;}
+.tag.t-w{border-color:#7986cb;}
+.tag.t-p{border-color:#81c784;}
+.tag-sec-title{font-size:12px;color:#999;margin:8px 0 5px;font-weight:bold;}
+.tag-sec-box{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px;}
 .tag span{color:#999;font-size:11px;margin-left:3px;}
 .tag.active{background:#bb86fc;color:#000;font-weight:bold;border-color:#bb86fc;}
 .tag.active span{color:#222;}
@@ -49,10 +51,10 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
 .dd-item.active{color:#bb86fc;font-weight:bold;}
 .ctx-item.danger{color:#ff6b6b;}
 .dd-item:active,.ctx-item:active{background:#333;}
-#pathModal,#xmlModal,#renameModal,#delModal,#loaderModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:center;justify-content:center;padding:14px;}
-#xmlModal,#renameModal,#delModal{z-index:1100;}
+#pathModal,#xmlModal,#renameModal,#delModal,#itemTagsModal,#loaderModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:center;justify-content:center;padding:14px;}
+#xmlModal,#renameModal,#delModal,#itemTagsModal{z-index:1100;}
 #loaderModal{z-index:1200;background:rgba(0,0,0,.65);}
-#pathModal.open,#xmlModal.open,#renameModal.open,#delModal.open,#loaderModal.open{display:flex;}
+#pathModal.open,#xmlModal.open,#renameModal.open,#delModal.open,#itemTagsModal.open,#loaderModal.open{display:flex;}
 .loader-box{background:#181818;border:1px solid #444;border-radius:12px;padding:18px 24px;text-align:center;}
 .spinner{width:32px;height:32px;border:3px solid #2e2e2e;border-top-color:#bb86fc;border-radius:50%;margin:0 auto 10px;animation:spin .8s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -74,6 +76,10 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
 .btn-cancel{background:#333;color:#ccc;}
 .btn-save{background:#bb86fc;color:#000;font-weight:bold;}
 .btn-danger{background:#cf6679;color:#000;font-weight:bold;}
+.tag-search-box{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 24px 4px 6px;background:#1e1e1e;border:1px solid #333;border-radius:6px;min-height:33px;}
+.tag-search-box input{flex:1 1 70px;min-width:60px;padding:3px 2px;background:transparent;border:none;outline:none;color:#fff;font-size:13px;user-select:text;-webkit-user-select:text;}
+.sel-chip{display:inline-flex;align-items:center;gap:4px;background:#bb86fc;color:#000;font-weight:bold;font-size:11px;padding:2px 6px;border-radius:10px;white-space:nowrap;}
+.sel-chip b{font-size:12px;padding:0 2px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -98,7 +104,8 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
       <span class="top-count" id="count">0</span>
     </div>
     <div class="row-bar">
-      <div class="search-wrap">
+      <div class="tag-search-box" onclick="document.getElementById('tagSearch').focus()">
+        <div id="selectedChips" style="display:contents"></div>
         <input type="text" id="tagSearch" placeholder="Поиск тегов..." oninput="onSearchInput()">
         <button class="clear-search" id="clearSearchBtn" onclick="clearSearch()">✕</button>
       </div>
@@ -161,6 +168,13 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
       <button class="btn-cancel" onclick="closeRenameModal()">Отмена</button>
       <button class="btn-save" onclick="confirmRename()">Сохранить</button>
     </div>
+  </div>
+</div>
+
+<div id="itemTagsModal" onclick="if(event.target===this)closeItemTagsModal()">
+  <div class="modal-box">
+    <div class="modal-title" id="itemTagsTitle">Теги</div>
+    <div style="overflow-y:auto;max-height:65vh" id="itemTagsBody"></div>
   </div>
 </div>
 
@@ -354,7 +368,27 @@ function rescan(){
 }
 function onScanProgress(cnt){document.getElementById("loaderSub").textContent="Сканирую папки: "+cnt+"...";}
 function onScanComplete(){document.getElementById("loaderModal").classList.remove("open");buildData(Android.loadCache());}
+function renderSelectedChips(){
+  var box=document.getElementById("selectedChips");
+  if(!box)return;
+  box.innerHTML="";
+  selectedTags.forEach(function(raw){
+    var pt=parseTagItem(raw);
+    var ch=document.createElement("span");
+    ch.className="sel-chip";
+    ch.innerHTML=pt.label+"<b>✕</b>";
+    ch.querySelector("b").onclick=function(e){
+      e.stopPropagation();
+      selectedTags.delete(raw);
+      renderTags();renderComics();
+    };
+    box.appendChild(ch);
+  });
+  var inp=document.getElementById("tagSearch");
+  if(inp)inp.placeholder=selectedTags.size>0?"+ тег...":"Поиск тегов...";
+}
 function renderTags(){
+  renderSelectedChips();
   var f=document.getElementById("tagSearch").value.toLowerCase(),s=curSortMode,box=document.getElementById("tagsContainer");
   box.innerHTML="";
   var list=allTags.filter(function(t){return t.name.toLowerCase().indexOf(f)!==-1;});
@@ -449,11 +483,46 @@ function appendBatch(n){
   }
   renderedCount=end;
 }
+function openItemTagsModal(c){
+  document.getElementById("itemTagsTitle").textContent="Теги: "+c.folder;
+  var body=document.getElementById("itemTagsBody");body.innerHTML="";
+  var rawList=(c.tags||[]).map(parseTagItem);
+  var secs=[{t:"g",name:"Жанр"},{t:"w",name:"Автор"},{t:"p",name:"Художник"}];
+  var total=0;
+  secs.forEach(function(sec){
+    var arr=rawList.filter(function(x){return x.type===sec.t;});
+    if(arr.length===0)return;
+    total+=arr.length;
+    var st=document.createElement("div");st.className="tag-sec-title";st.textContent=sec.name;
+    body.appendChild(st);
+    var box=document.createElement("div");box.className="tag-sec-box";
+    arr.forEach(function(item){
+      var sp=document.createElement("span");
+      sp.className="tag t-"+item.type+(selectedTags.has(item.raw)?" active":"");
+      sp.textContent=item.label;
+      sp.onclick=function(){
+        closeItemTagsModal();
+        if(subStack.length>0){subStack=[];document.getElementById("subView").classList.remove("open");document.getElementById("mainView").style.display="block";}
+        selectedTags.clear();
+        selectedTags.add(item.raw);
+        renderTags();renderComics();
+        window.scrollTo(0,0);
+      };
+      box.appendChild(sp);
+    });
+    body.appendChild(box);
+  });
+  if(total===0)body.innerHTML='<div style="font-size:13px;color:#888;padding:8px 0">Теги не заданы</div>';
+  document.getElementById("itemTagsModal").classList.add("open");
+}
+function closeItemTagsModal(){document.getElementById("itemTagsModal").classList.remove("open");}
+
 function openCtxMenu(c,x,y){
   if(window.getSelection)window.getSelection().removeAllRanges();
   var menu=document.getElementById("ctxMenu"),isFav=favSet.has(c.path);
   menu.innerHTML="";
   var items=[
+    {label:"Теги",fn:function(){openItemTagsModal(c);}},
     {label:"Копировать адрес",fn:function(){Android.copyPath(c.path);}},
     {label:isFav?"Убрать из избранного":"В избранное",fn:function(){isFav?favSet.delete(c.path):favSet.add(c.path);saveFavorites();renderComics();if(subStack.length>0)renderSubFolder();}},
     {label:"Переименовать",fn:function(){openRenameModal(c);}},
@@ -494,6 +563,7 @@ function closeSubFolder(){
 function handleBack(){
   if(document.getElementById("ddOverlay").classList.contains("open")){closeDd();return true;}
   if(document.getElementById("ctxOverlay").classList.contains("open")){closeCtxMenu();return true;}
+  if(document.getElementById("itemTagsModal").classList.contains("open")){closeItemTagsModal();return true;}
   if(document.getElementById("delModal").classList.contains("open")){closeDelModal();return true;}
   if(document.getElementById("renameModal").classList.contains("open")){closeRenameModal();return true;}
   if(document.getElementById("xmlModal").classList.contains("open")){closeXmlModal();return true;}

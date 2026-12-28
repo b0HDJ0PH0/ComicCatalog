@@ -25,7 +25,14 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
+import android.util.Base64;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.FileOutputStream;
+import java.util.LinkedList;
+import java.util.Queue;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -77,6 +84,15 @@ public class GalleryActivity extends Activity {
     private String folderTitle = "";
     private int screenW, screenH, numCols = 3;
     private float swipeStartX = 0f, swipeStartY = 0f;
+    private WebView[] avifWebs = new WebView[3];
+    private boolean[] avifReady = new boolean[3];
+    private boolean[] avifBusy = new boolean[3];
+    private AvifTask[] curAvifTasks = new AvifTask[3];
+    private static class AvifTask {
+        PageItem item; int tw; ImageView iv; boolean fw; String key;
+        AvifTask(PageItem i, int t, ImageView v, boolean f, String k) { item=i; tw=t; iv=v; fw=f; key=k; }
+    }
+    private LinkedList<AvifTask> avifQueue = new LinkedList<>();
 
     @Override
     protected void onCreate(Bundle b) {
@@ -342,7 +358,139 @@ public class GalleryActivity extends Activity {
         headerBar.addView(counterView);
 
         root.addView(headerBar, new FrameLayout.LayoutParams(-1, hh));
+        initAvifDecoder();
         setContentView(root);
+    }
+
+    private void initAvifDecoder() {
+        String html = "<html><body><img id='im'/><canvas id='cv'></canvas><script>" +
+                "function dec(u,tw,q){var i=document.getElementById('im');i.onload=function(){" +
+                "var sc=Math.min(1,tw/i.naturalWidth),w=Math.max(1,Math.round(i.naturalWidth*sc)),h=Math.max(1,Math.round(i.naturalHeight*sc));" +
+                "var c=document.getElementById('cv');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);" +
+                "AvifBridge.onDecoded(c.toDataURL('image/jpeg',q));};i.onerror=function(){AvifBridge.onDecoded('');};i.src=u;}" +
+                "</script></body></html>";
+        for (int idx = 0; idx < 3; idx++) {
+            final int slot = idx;
+            WebView wv = new WebView(this);
+            wv.getSettings().setJavaScriptEnabled(true);
+            wv.getSettings().setAllowFileAccess(true);
+            wv.getSettings().setAllowFileAccessFromFileURLs(true);
+            wv.getSettings().setAllowUniversalAccessFromFileURLs(true);
+            wv.addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void onDecoded(final String b64) {
+                    uiHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            final AvifTask t = curAvifTasks[slot];
+                            curAvifTasks[slot] = null;
+                            avifBusy[slot] = false;
+                            if (t != null && b64 != null && b64.contains(",")) {
+                                pool.execute(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        try {
+                                            final byte[] raw = Base64.decode(b64.substring(b64.indexOf(",") + 1), Base64.DEFAULT);
+                                            if (!t.fw) {
+                                                File cacheDir = new File(getCacheDir(), "avif_t");
+                                                if (!cacheDir.exists()) cacheDir.mkdirs();
+                                                File out = new File(cacheDir, Math.abs(t.key.hashCode()) + ".jpg");
+                                                FileOutputStream fos = new FileOutputStream(out);
+                                                fos.write(raw);
+                                                fos.close();
+                                            }
+                                            BitmapFactory.Options o = new BitmapFactory.Options();
+                                            o.inPreferredConfig = Bitmap.Config.RGB_565;
+                                            final Bitmap bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+                                            if (bmp != null) {
+                                                memCache.put(t.key, bmp);
+                                                uiHandler.post(new Runnable() {
+                                                    @Override
+                                                    public void run() { if (t.key.equals(t.iv.getTag())) applyBitmap(t.iv, bmp, t.fw); }
+                                                });
+                                            }
+                                        } catch (Exception ignored) {}
+                                    }
+                                });
+                            }
+                            pumpSlot(slot);
+                        }
+                    });
+                }
+            }, "AvifBridge");
+            wv.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    avifReady[slot] = true;
+                    pumpSlot(slot);
+                }
+            });
+            wv.loadDataWithBaseURL("file:///", html, "text/html", "UTF-8", null);
+            avifWebs[slot] = wv;
+            root.addView(wv, new FrameLayout.LayoutParams(1, 1));
+        }
+    }
+
+    private void pumpAllAvif() {
+        for (int i = 0; i < 3; i++) pumpSlot(i);
+    }
+
+    private void pumpSlot(final int slot) {
+        if (!avifReady[slot] || avifBusy[slot]) return;
+        AvifTask t = null;
+        while (!avifQueue.isEmpty()) {
+            AvifTask cand = avifQueue.pollLast();
+            if (cand != null && cand.key.equals(cand.iv.getTag())) { t = cand; break; }
+        }
+        if (t == null) return;
+        Bitmap cached = memCache.get(t.key);
+        if (cached != null) {
+            applyBitmap(t.iv, cached, t.fw);
+            pumpSlot(slot);
+            return;
+        }
+        avifBusy[slot] = true;
+        curAvifTasks[slot] = t;
+        final AvifTask task = t;
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String uri = "";
+                    if (task.item.entryName != null && cbzZip != null) {
+                        File tmpDir = new File(getCacheDir(), "avif_tmp");
+                        if (!tmpDir.exists()) tmpDir.mkdirs();
+                        File out = new File(tmpDir, Math.abs(task.item.entryName.hashCode()) + ".avif");
+                        if (!out.exists()) {
+                            ZipEntry ze = cbzZip.getEntry(task.item.entryName);
+                            if (ze != null) {
+                                InputStream is = cbzZip.getInputStream(ze);
+                                FileOutputStream fos = new FileOutputStream(out);
+                                byte[] buf = new byte[8192]; int r;
+                                while ((r = is.read(buf)) != -1) fos.write(buf, 0, r);
+                                fos.close(); is.close();
+                            }
+                        }
+                        uri = "file://" + out.getAbsolutePath();
+                    } else {
+                        uri = "file://" + task.item.file.getAbsolutePath();
+                    }
+                    final String fUri = uri.replace("'", "\'");
+                    final String q = task.fw ? "0.85" : "0.65";
+                    uiHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (avifWebs[slot] != null) avifWebs[slot].evaluateJavascript("dec('" + fUri + "'," + task.tw + "," + q + ")", null);
+                        }
+                    });
+                } catch (Exception e) {
+                    uiHandler.post(new Runnable() {
+                        @Override
+                        public void run() { avifBusy[slot] = false; pumpSlot(slot); }
+                    });
+                }
+            }
+        });
     }
 
     private void attachScrollHide(View v) {
@@ -392,7 +540,7 @@ public class GalleryActivity extends Activity {
             ch.animate().cancel();
             ch.setScaleX(1f);
             ch.setScaleY(1f);
-            ch.setAlpha(1f);
+            if(ch instanceof FrameLayout && ((FrameLayout)ch).getChildCount()>0 && ((FrameLayout)ch).getChildAt(0) instanceof ImageView) ((ImageView)((FrameLayout)ch).getChildAt(0)).clearColorFilter();
         }
     }
 
@@ -430,6 +578,10 @@ public class GalleryActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        avifQueue.clear();
+        for (int i = 0; i < 3; i++) {
+            if (avifWebs[i] != null) { avifWebs[i].destroy(); avifWebs[i] = null; }
+        }
         pool.shutdownNow();
         memCache.evictAll();
         if (cbzZip != null) try { cbzZip.close(); } catch (Exception ignored) {}
@@ -444,6 +596,30 @@ public class GalleryActivity extends Activity {
         Bitmap c = memCache.get(key);
         if (c != null) { applyBitmap(iv, c, fw); return; }
         iv.setImageDrawable(null);
+        if (item.sortKey.toLowerCase().endsWith(".avif")) {
+            File cacheDir = new File(getCacheDir(), "avif_t");
+            final File diskThumb = new File(cacheDir, Math.abs(key.hashCode()) + ".jpg");
+            if (!fw && diskThumb.exists() && diskThumb.length() > 0) {
+                pool.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!key.equals(iv.getTag())) return;
+                        final Bitmap b = BitmapFactory.decodeFile(diskThumb.getAbsolutePath());
+                        if (b != null) {
+                            memCache.put(key, b);
+                            uiHandler.post(new Runnable() {
+                                @Override
+                                public void run() { if (key.equals(iv.getTag())) applyBitmap(iv, b, false); }
+                            });
+                        }
+                    }
+                });
+                return;
+            }
+            avifQueue.addLast(new AvifTask(item, tw, iv, fw, key));
+            pumpAllAvif();
+            return;
+        }
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -463,18 +639,31 @@ public class GalleryActivity extends Activity {
                     if (o.outWidth <= 0 || o.outHeight <= 0) return;
                     int s = 1;
                     while ((o.outWidth / s) > tw * 1.4) s *= 2;
+                    boolean isAvif = item.sortKey.toLowerCase().endsWith(".avif");
                     o.inJustDecodeBounds = false;
                     o.inSampleSize = s;
-                    o.inPreferredConfig = Bitmap.Config.RGB_565;
-                    final Bitmap bmp;
+                    o.inPreferredConfig = isAvif ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
+                    Bitmap tmp = null;
                     if (item.entryName != null && cbzZip != null) {
                         ZipEntry ze = cbzZip.getEntry(item.entryName);
                         InputStream is2 = cbzZip.getInputStream(ze);
-                        bmp = BitmapFactory.decodeStream(is2, null, o);
+                        tmp = BitmapFactory.decodeStream(is2, null, o);
                         is2.close();
                     } else {
-                        bmp = BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
+                        tmp = BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
                     }
+                    if (tmp == null && s > 1) {
+                        o.inSampleSize = 1;
+                        if (item.entryName != null && cbzZip != null) {
+                            ZipEntry ze = cbzZip.getEntry(item.entryName);
+                            InputStream is3 = cbzZip.getInputStream(ze);
+                            tmp = BitmapFactory.decodeStream(is3, null, o);
+                            is3.close();
+                        } else {
+                            tmp = BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
+                        }
+                    }
+                    final Bitmap bmp = tmp;
                     if (bmp != null) {
                         memCache.put(key, bmp);
                         uiHandler.post(new Runnable() {
@@ -533,12 +722,18 @@ public class GalleryActivity extends Activity {
                 FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
                 nlp.setMargins(0, 0, dp(2), dp(2));
                 cell.addView(num, nlp);
+                final ImageView fIv = iv;
                 cell.setOnTouchListener(new View.OnTouchListener() {
                     @Override
                     public boolean onTouch(View v, MotionEvent e) {
                         int a = e.getActionMasked();
-                        if (a == MotionEvent.ACTION_DOWN) v.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.75f).setDuration(90).start();
-                        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90).start();
+                        if (a == MotionEvent.ACTION_DOWN) {
+                            v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(120).start();
+                            fIv.setColorFilter(0x40000000);
+                        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                            fIv.clearColorFilter();
+                        }
                         return false;
                     }
                 });
@@ -550,7 +745,7 @@ public class GalleryActivity extends Activity {
             cell.animate().cancel();
             cell.setScaleX(1f);
             cell.setScaleY(1f);
-            cell.setAlpha(1f);
+            iv.clearColorFilter();
             ViewGroup.LayoutParams lp = cell.getLayoutParams();
             if (lp == null) cell.setLayoutParams(new AbsListView.LayoutParams(cw, ch));
             else if (lp.width != cw || lp.height != ch) { lp.width = cw; lp.height = ch; cell.setLayoutParams(lp); }

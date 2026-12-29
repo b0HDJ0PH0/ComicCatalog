@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b);setTaskDescription(new android.app.ActivityManager.TaskDescription("ComicCatalog",null,0xFF141414));
         if (Build.VERSION.SDK_INT >= 24) {
             try {
                 Method m = StrictMode.class.getMethod("disableDeathOnFileUriExposure");
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Bridge(), "Android");
         webView.setWebViewClient(new WebViewClient());
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
+        cleanDir(new File(getCacheDir(),"avif_tmp"));webView.loadUrl("file:///android_asset/index.html");
     }
 
     private BitmapDrawable createPatternBg() {
@@ -102,7 +102,8 @@ public class MainActivity extends Activity {
         c.drawPath(path, p);
     }
 
-    @Override
+    private void cleanDir(File d){if(d!=null&&d.exists()){File[]fs=d.listFiles();if(fs!=null)for(File f:fs)f.delete();}} private long dirSize(File d){if(d==null||!d.exists())return 0;long s=0;File[]fs=d.listFiles();if(fs!=null)for(File f:fs)s+=f.isDirectory()?dirSize(f):f.length();return s;}
+@Override
     public void onBackPressed() {
         webView.evaluateJavascript("typeof handleBack==='function'?handleBack():false", new android.webkit.ValueCallback<String>() {
             @Override
@@ -170,7 +171,66 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void savePathsJson(String json) { prefs.edit().putString("paths_json", json).apply(); }
 
-        @JavascriptInterface
+        private String escXml(String s){return s==null?"":s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
+private void writeTagsXmlFile(File xmlFile,String title,List<String> tags)throws Exception{
+    List<String> g=new ArrayList<>(),w=new ArrayList<>(),p=new ArrayList<>();
+    for(String t:tags){
+        if(t.startsWith("g:"))g.add(t.substring(2));
+        else if(t.startsWith("w:"))w.add(t.substring(2));
+        else if(t.startsWith("p:"))p.add(t.substring(2));
+    }
+    StringBuilder sb=new StringBuilder();
+    sb.append("<?xml version='1.0' encoding='UTF-8' ?>\n<ComicInfo xmlns:xsd=\"http://w3.org\" xmlns:xsi=\"http://w3.org\">\n");
+    sb.append("  <Title>").append(escXml(title)).append("</Title>\n");
+    if(!g.isEmpty())sb.append("  <Genre>").append(escXml(android.text.TextUtils.join(", ",g))).append("</Genre>\n");
+    if(!w.isEmpty())sb.append("  <Writer>").append(escXml(android.text.TextUtils.join(", ",w))).append("</Writer>\n");
+    if(!p.isEmpty())sb.append("  <Penciller>").append(escXml(android.text.TextUtils.join(", ",p))).append("</Penciller>\n");
+    sb.append("  <ty:PublishingStatusTachiyomi xmlns:ty=\"http://w3.org\">Completed</ty:PublishingStatusTachiyomi>\n");
+    sb.append("  <mh:SourceMihon xmlns:mh=\"http://w3.org\">Local</mh:SourceMihon>\n</ComicInfo>\n");
+    FileOutputStream fos=new FileOutputStream(xmlFile);
+    fos.write(sb.toString().getBytes("UTF-8"));
+    fos.close();
+}
+@JavascriptInterface public boolean updateItemTags(String itemPath,String tagsJson){
+    try{
+        JSONArray ja=new JSONArray(tagsJson);
+        List<String> newTags=new ArrayList<>();
+        for(int i=0;i<ja.length();i++)newTags.add(ja.getString(i));
+        File target=new File(itemPath);
+        File xml=null;
+        String title=target.getName();
+        if(target.exists()&&target.isDirectory()){
+            File[]fs=target.listFiles();
+            if(fs!=null)for(File f:fs){
+                String low=f.getName().toLowerCase();
+                if(low.endsWith(".xml")&&(low.contains("comic")||low.contains("info"))){xml=f;break;}
+            }
+            if(xml==null)xml=new File(target,"comickinfo_custom.xml");
+        }else if(target.exists()&&target.isFile()){
+            title=stripCbz(target.getName());
+            xml=new File(target.getParentFile(),title+".xml");
+        }
+        if(xml!=null){
+            writeTagsXmlFile(xml,title,newTags);
+            toast("XML сохранён: "+xml.getName());
+        }else{
+            toast("Файл не найден: "+itemPath);
+        }
+        String raw=loadCache();
+        if(!raw.isEmpty()){
+            JSONArray arr=new JSONArray(raw);
+            for(int i=0;i<arr.length();i++){
+                JSONObject o=arr.getJSONObject(i);
+                if(itemPath.equals(o.optString("path",""))){o.put("tags",ja);break;}
+            }
+            saveCache(arr.toString());
+        }
+        return true;
+    }catch(Exception e){toast("Ошибка XML: "+e.getMessage());return false;}
+}
+@JavascriptInterface public String getTodoJson(){return prefs.getString("todo_json","[]");}
+@JavascriptInterface public void saveTodoJson(String json){prefs.edit().putString("todo_json",json).apply();}
+@JavascriptInterface
         public String getFavoritesJson() { return prefs.getString("favorites_json", "[]"); }
 
         @JavascriptInterface
@@ -452,7 +512,8 @@ public class MainActivity extends Activity {
             }
         }
 
-        private String stripCbz(String n) {
+        private long getFirstFileMtime(File dir){File[]fs=dir.listFiles();if(fs==null)return dir.lastModified();Arrays.sort(fs,new Comparator<File>(){public int compare(File a,File b){return a.getName().compareToIgnoreCase(b.getName());}});for(File f:fs)if(f.isFile()&&isImg(f.getName()))return f.lastModified();for(File f:fs)if(f.isDirectory()){long t=getFirstFileMtime(f);if(t>0)return t;}return dir.lastModified();}
+private String stripCbz(String n) {
             return n.toLowerCase().endsWith(".cbz") ? n.substring(0, n.length() - 4) : n;
         }
 
@@ -671,7 +732,7 @@ public class MainActivity extends Activity {
             Intent i = new Intent(MainActivity.this, GalleryActivity.class);
             i.putExtra("path", path);
             i.putExtra("title", title);
-            startActivity(i);
+            startActivityForResult(i,101);
             overridePendingTransition(0, 0);
         }
 

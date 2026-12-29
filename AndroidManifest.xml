@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.comic.catalog"
-    android:versionCode="2"
-    android:versionName="0.3">
+    android:versionCode="4"
+    android:versionName="0.4">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
@@ -18,5 +18,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-    <activity android:name=".GalleryActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" /></application>
+    <activity android:name=".GalleryActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="file"/><data android:scheme="content"/><data android:mimeType="image/*"/></intent-filter></activity></application>
 </manifest>

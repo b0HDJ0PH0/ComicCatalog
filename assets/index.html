@@ -1,60 +1,51 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
-<style>
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;}
 html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;padding:0;min-height:100vh;overflow-x:hidden;}
 .top-panel{position:relative;z-index:2;padding:8px;background:rgba(18,18,18,.93);border-bottom:1px solid #1f1f1f;display:flex;flex-direction:column;gap:7px;}
 .row-bar{display:flex;gap:5px;align-items:center;width:100%;}
-.search-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center;}
-.search-wrap input{width:100%;padding:7px 26px 7px 8px;background:#1e1e1e;border:1px solid #333;color:#fff;border-radius:6px;font-size:13px;user-select:text;-webkit-user-select:text;}
-.clear-search{position:absolute;right:5px;background:none;border:none;color:#888;font-size:14px;padding:2px 4px;display:none;}
-.clear-search.show{display:block;}
-.dd-btn,.icon-btn,.fav-filter-btn,.reset-btn{padding:6px 8px;background:#1e1e1e;border:1px solid #444;color:#ddd;border-radius:6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;flex:0 0 auto;}
-.icon-btn,.fav-filter-btn{padding:6px 7px;}
+.search-wrap{position:relative;flex:1 1 0%;min-width:0;display:flex;align-items:center;}
+.search-wrap input{width:100%;min-width:0;padding:7px 54px 7px 8px;background:#1e1e1e;border:1px solid #333;color:#fff;border-radius:6px;font-size:13px;outline:none;user-select:text;-webkit-user-select:text;}
+.search-wrap input:focus,.tag-search-box:focus-within{border-color:rgba(255,213,79,.65);}
+#clearAlbumBtn{right:32px;}.clear-search{position:absolute;right:5px;background:none;border:none;color:#888;font-size:14px;padding:2px 4px;display:none;}.clear-search.show{display:block;}
+.in-count{position:absolute;right:8px;font-size:11px;color:#bbb;font-weight:bold;pointer-events:none;transition:color .15s;}.in-count.dim{color:#666;font-weight:normal;}
+.dd-btn,.icon-btn,.fav-filter-btn,.todo-filter-btn,.reset-btn{padding:6px 8px;background:#1e1e1e;border:1px solid #444;color:#ddd;border-radius:6px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;flex:0 0 auto;}
+.icon-btn,.fav-filter-btn,.todo-filter-btn{padding:6px 7px;}
 .fav-filter-btn.active{border-color:#ff4d6d;color:#ff4d6d;background:rgba(255,77,109,.15);}
-.top-count{font-size:12px;color:#bbb;font-weight:bold;padding-left:2px;flex:0 0 auto;}
+.todo-filter-btn.active{border-color:#ff1744;color:#ff1744;background:rgba(255,23,68,.15);}
 .tags{display:flex;flex-wrap:wrap;gap:5px;max-height:175px;overflow-y:auto;padding:6px;background:rgba(26,26,26,.9);border-radius:6px;border:1px solid #282828;}
 .tags:empty{display:none;}
-.tag{background:#2c2c2c;padding:4px 9px;border-radius:14px;font-size:12px;user-select:none;border:1px solid #555;}
-.tag.t-g{border-color:#555;}
-.tag.t-w{border-color:#7986cb;}
-.tag.t-p{border-color:#81c784;}
-.tag-sec-title{font-size:12px;color:#999;margin:8px 0 5px;font-weight:bold;}
+.tag{background:#2c2c2c;padding:4px 9px;border-radius:14px;font-size:12px;user-select:none;border:1px solid #555;display:inline-flex;align-items:center;}
+.tag.t-g{border-color:#555;}.tag.t-w{border-color:#7986cb;}.tag.t-p{border-color:#81c784;}
+.tag-sec-hdr{display:flex;align-items:center;justify-content:space-between;margin:8px 0 5px;}
+.tag-sec-title{font-size:12px;color:#999;font-weight:bold;}
+.tag-add-btn{background:#2a2a2a;color:#bb86fc;border:1px solid #bb86fc;border-radius:6px;padding:1px 8px;font-size:14px;font-weight:bold;}
+.tag-del-x{margin-left:5px;color:#ff6b6b;font-weight:bold;padding:0 2px;}
+.ac-box{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;height:96px;overflow-y:auto;margin-top:6px;padding:6px;background:#141414;border:1px solid #333;border-radius:6px;}
 .tag-sec-box{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px;}
 .tag span{color:#999;font-size:11px;margin-left:3px;}
-.tag.active{background:#bb86fc;color:#000;font-weight:bold;border-color:#bb86fc;}
-.tag.active span{color:#222;}
+.tag.active{background:#bb86fc;color:#000;font-weight:bold;border-color:#bb86fc;}.tag.active span{color:#222;}
 .grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;padding:1px;background:transparent;width:100%;}
 .grid-sep{grid-column:1 / -1;height:10px;width:100%;}
 .tile{position:relative;aspect-ratio:2/3;background:linear-gradient(180deg,#242424 0%,#141414 100%);border-radius:4px;border:1px solid rgba(255,255,255,.11);border-top-color:rgba(255,255,255,.22);border-bottom-color:rgba(0,0,0,.9);box-shadow:0 2px 4px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;user-select:none;transition:transform .12s ease,filter .12s ease;}
 .tile.group-gold{border:1px solid #ffd54f;box-shadow:0 0 4px rgba(255,213,79,.35);}
-.tile::after{content:"";position:absolute;inset:0;border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,0) 26%,rgba(0,0,0,.22) 100%);pointer-events:none;}
+.tile::after{content:"";position:absolute;inset:0;border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.09)0%,rgba(255,255,255,0)26%,rgba(0,0,0,.22)100%);pointer-events:none;}
 .tile.pressing{transform:scale(.92);filter:brightness(.75);}
-.tile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;border-radius:3px;}
-.fav-badge{position:absolute;top:4px;left:4px;z-index:2;width:16px;height:16px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9));}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;border-radius:3px;filter:contrast(1.08) brightness(0.98);}
+.tile-badges{position:absolute;top:4px;left:4px;z-index:2;display:flex;align-items:center;gap:3px;pointer-events:none;}.fav-badge,.todo-badge{width:17px;height:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95));}
 .no-cover{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#999;font-size:10px;text-align:center;padding:4px;word-break:break-word;}
-#subView{display:none;min-height:100vh;background:transparent;}
-#subView.open{display:block;}
+#subView{display:none;min-height:100vh;background:transparent;}#subView.open{display:block;}
 .sub-header{position:fixed;top:0;left:0;right:0;height:46px;background:rgba(18,18,18,.94);border-bottom:1px solid #222;z-index:50;display:flex;align-items:center;padding:0 8px;gap:8px;transition:transform .2s ease;}
 .sub-header.hidden{transform:translateY(-100%);}
 .sub-back{background:none;border:none;color:#fff;padding:6px 8px;display:flex;align-items:center;}
 .sub-title{flex:1;min-width:0;font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.sub-count{font-size:12px;color:#bbb;padding-right:4px;}
-#subGrid{padding-top:47px;}
-#ddOverlay,#ctxOverlay{display:none;position:fixed;inset:0;z-index:1350;}
-#ddOverlay.open,#ctxOverlay.open{display:block;}
+.sub-count{font-size:12px;color:#bbb;padding-right:4px;}#subGrid{padding-top:47px;}
+#ddOverlay,#ctxOverlay{display:none;position:fixed;inset:0;z-index:1350;}#ddOverlay.open,#ctxOverlay.open{display:block;}
 .dd-menu,.ctx-menu{position:fixed;background:#1e1e1e;border:1px solid #444;border-radius:6px;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,.95);padding:4px 0;z-index:1351;user-select:none;-webkit-user-select:none;}
 .dd-item,.ctx-item{padding:9px 14px;font-size:13px;color:#fff;user-select:none;-webkit-user-select:none;}
-.dd-item.active{color:#bb86fc;font-weight:bold;}
-.ctx-item.danger{color:#ff6b6b;}
-.dd-item:active,.ctx-item:active{background:#333;}
-#pathModal,#xmlModal,#renameModal,#delModal,#itemTagsModal,#loaderModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:center;justify-content:center;padding:14px;}
-#xmlModal,#renameModal,#delModal,#itemTagsModal{z-index:1100;}
-#loaderModal{z-index:1200;background:rgba(0,0,0,.65);}
-#pathModal.open,#xmlModal.open,#renameModal.open,#delModal.open,#itemTagsModal.open,#loaderModal.open{display:flex;}
+.dd-item.active{color:#bb86fc;font-weight:bold;}.ctx-item.danger{color:#ff6b6b;}.dd-item:active,.ctx-item:active{background:#333;}
+#pathModal,#xmlModal,#xmlDel1Modal,#xmlDel2Modal,#renameModal,#delModal,#itemTagsModal,#loaderModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:center;justify-content:center;padding:14px;}
+#xmlModal,#xmlDel1Modal,#xmlDel2Modal,#renameModal,#delModal,#itemTagsModal{z-index:1100;}#loaderModal{z-index:1200;background:rgba(0,0,0,.65);}
+#pathModal.open,#xmlModal.open,#xmlDel1Modal.open,#xmlDel2Modal.open,#renameModal.open,#delModal.open,#itemTagsModal.open,#loaderModal.open{display:flex;}
 .loader-box{background:#181818;border:1px solid #444;border-radius:12px;padding:18px 24px;text-align:center;}
 .spinner{width:32px;height:32px;border:3px solid #2e2e2e;border-top-color:#bb86fc;border-radius:50%;margin:0 auto 10px;animation:spin .8s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -63,8 +54,7 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
 .paths-list{overflow-y:auto;max-height:250px;margin-bottom:10px;display:flex;flex-direction:column;gap:6px;}
 .path-row{display:flex;align-items:center;gap:6px;background:#141414;border:1px solid #333;padding:8px 6px;border-radius:6px;width:100%;}
 .path-cb{width:20px;height:20px;margin:0;accent-color:#bb86fc;flex:0 0 auto;}
-.path-txt{flex:1 1 auto;min-width:0;font-size:12px;color:#ddd;word-break:break-all;line-height:1.3;}
-.path-txt.off{color:#666;text-decoration:line-through;}
+.path-txt{flex:1 1 auto;min-width:0;font-size:12px;color:#ddd;word-break:break-all;line-height:1.3;}.path-txt.off{color:#666;text-decoration:line-through;}
 .btn-xml{background:#252525;color:#03dac6;border:1px solid #03dac6;padding:5px 7px;border-radius:5px;font-size:11px;font-weight:bold;flex:0 0 auto;}
 .btn-xml-del{background:#252525;color:#ffb74d;border:1px solid #ffb74d;padding:5px 7px;border-radius:5px;font-size:11px;font-weight:bold;flex:0 0 auto;}
 .btn-del{background:#2c1a1a;color:#ff6b6b;border:1px solid #552222;padding:5px 7px;border-radius:5px;font-size:11px;flex:0 0 auto;}
@@ -73,530 +63,125 @@ html,body{font-family:sans-serif;background:transparent;color:#e0e0e0;margin:0;p
 .btn-add{background:#333;color:#fff;border:1px solid #555;padding:0 14px;border-radius:6px;font-size:18px;font-weight:bold;flex:0 0 auto;}
 .modal-btns{display:flex;gap:8px;width:100%;}
 .btn-cancel,.btn-save,.btn-danger{flex:1 1 50%;padding:10px 8px;border-radius:6px;font-size:13px;text-align:center;border:none;}
-.btn-cancel{background:#333;color:#ccc;}
-.btn-save{background:#bb86fc;color:#000;font-weight:bold;}
-.btn-danger{background:#cf6679;color:#000;font-weight:bold;}
+.btn-cancel{background:#333;color:#ccc;}.btn-save{background:#bb86fc;color:#000;font-weight:bold;}.btn-danger{background:#cf6679;color:#000;font-weight:bold;}
 .tag-search-box{position:relative;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 24px 4px 6px;background:#1e1e1e;border:1px solid #333;border-radius:6px;min-height:33px;}
 .tag-search-box input{flex:1 1 70px;min-width:60px;padding:3px 2px;background:transparent;border:none;outline:none;color:#fff;font-size:13px;user-select:text;-webkit-user-select:text;}
-.sel-chip{display:inline-flex;align-items:center;gap:4px;background:#bb86fc;color:#000;font-weight:bold;font-size:11px;padding:2px 6px;border-radius:10px;white-space:nowrap;}
-.sel-chip b{font-size:12px;padding:0 2px;cursor:pointer;}
-</style>
-</head>
-<body>
-<div id="mainView">
-  <div class="top-panel">
-    <div class="row-bar">
-      <div class="search-wrap">
-        <input type="text" id="albumSearch" placeholder="Поиск папок..." oninput="onAlbumSearchInput()">
-        <button class="clear-search" id="clearAlbumBtn" onclick="clearAlbumSearch()">✕</button>
-      </div>
-      <button class="dd-btn" id="albumSortBtn" onclick="openDd('albumSort',this)">Новые ▾</button>
-      <button class="dd-btn" id="colsBtn" onclick="openDd('cols',this)">4 ▾</button>
-      <button class="fav-filter-btn" id="favFilterBtn" onclick="toggleFavFilter()" title="Избранное">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>
-      </button>
-      <button class="icon-btn" onclick="rescan()" title="Обновить">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
-      </button>
-      <button class="icon-btn" onclick="openPathModal()" title="Настройки">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg>
-      </button>
-      <span class="top-count" id="count">0</span>
-    </div>
-    <div class="row-bar">
-      <div class="tag-search-box" onclick="document.getElementById('tagSearch').focus()">
-        <div id="selectedChips" style="display:contents"></div>
-        <input type="text" id="tagSearch" placeholder="Поиск тегов..." oninput="onSearchInput()">
-        <button class="clear-search" id="clearSearchBtn" onclick="clearSearch()">✕</button>
-      </div>
-      <button class="reset-btn" onclick="resetTags()">Сбросить</button>
-      <button class="dd-btn" id="sortModeBtn" onclick="openDd('sortMode',this)">Популярные ▾</button>
-    </div>
-    <div class="tags" id="tagsContainer"></div>
-  </div>
-  <div class="grid" id="results"></div>
-</div>
+.sel-chip{display:inline-flex;align-items:center;gap:4px;background:#bb86fc;color:#000;font-weight:bold;font-size:11px;padding:2px 6px;border-radius:10px;white-space:nowrap;}.sel-chip b{font-size:12px;padding:0 2px;cursor:pointer;}
 
-<div id="subView">
-  <div class="sub-header" id="subHeader">
-    <button class="sub-back" onclick="closeSubFolder()">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg>
-    </button>
-    <div class="sub-title" id="subTitle"></div>
-    <button class="dd-btn" id="subColsBtn" onclick="openDd('subCols',this)">3 ▾</button>
-    <div class="sub-count" id="subCount">0</div>
-  </div>
-  <div class="grid" id="subGrid"></div>
-</div>
-
+</style></head><body>
+<div id="mainView"><div class="top-panel"><div class="row-bar">
+<div class="search-wrap"><input type="text" id="albumSearch" placeholder="Поиск папок..." oninput="onAlbumSearchInput()"><button class="clear-search" id="clearAlbumBtn" onclick="clearAlbumSearch()">✕</button><span class="in-count" id="count">0</span></div>
+<button class="dd-btn" id="albumSortBtn" onclick="openDd('albumSort',this)">Новые ▾</button><button class="dd-btn" id="colsBtn" onclick="openDd('cols',this)">4 ▾</button>
+<button class="fav-filter-btn" id="favFilterBtn" onclick="toggleFavFilter()" title="Избранное"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></button>
+<button class="todo-filter-btn" id="todoFilterBtn" onclick="toggleTodoFilter()" title="Дополнить"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11"/><path d="M6.5 17h11"/><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z"/><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z"/></svg></button>
+<button class="icon-btn" onclick="rescan()" title="Обновить"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
+<button class="icon-btn" onclick="openPathModal()" title="Настройки"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></button>
+</div><div class="row-bar">
+<div class="tag-search-box" onclick="document.getElementById('tagSearch').focus()"><div id="selectedChips" style="display:contents"></div><input type="text" id="tagSearch" placeholder="Поиск тегов..." oninput="onSearchInput()"><button class="clear-search" id="clearSearchBtn" onclick="clearSearch()">✕</button></div>
+<button class="reset-btn" onclick="resetTags()">Сбросить</button><button class="dd-btn" id="tagTypeBtn" onclick="openDd('tagType',this)">Все (0) ▾</button><button class="dd-btn" id="sortModeBtn" onclick="openDd('sortMode',this)">Популярные ▾</button>
+</div><div class="tags" id="tagsContainer"></div></div><div class="grid" id="results"></div></div>
+<div id="subView"><div class="sub-header" id="subHeader"><button class="sub-back" onclick="closeSubFolder()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg></button><div class="sub-title" id="subTitle"></div><button class="dd-btn" id="subColsBtn" onclick="openDd('subCols',this)">3 ▾</button><div class="sub-count" id="subCount">0</div></div><div class="grid" id="subGrid"></div></div>
 <div id="ddOverlay" onclick="closeDd()"><div class="dd-menu" id="ddMenu" onclick="event.stopPropagation()"></div></div>
 <div id="ctxOverlay" onclick="closeCtxMenu()"><div class="ctx-menu" id="ctxMenu" onclick="event.stopPropagation()"></div></div>
 <div id="loaderModal"><div class="loader-box"><div class="spinner"></div><div style="font-size:13px;color:#eee" id="loaderSub">Сканирую...</div></div></div>
-
-<div id="pathModal" onclick="if(event.target===this)closePathModal()">
-  <div class="modal-box">
-    <div class="modal-title">Настройки</div>
-    <div class="paths-list" id="pathsList"></div>
-    <div class="add-row">
-      <input type="text" id="newPathInput" class="modal-input" placeholder="/storage/emulated/0/...">
-      <button class="btn-add" onclick="addNewPath()">+</button>
-    </div>
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closePathModal()">Отмена</button>
-      <button class="btn-save" onclick="savePathsOnly()">Сохранить</button>
-    </div>
-  </div>
-</div>
-
-<div id="xmlModal" onclick="if(event.target===this)closeXmlModal()">
-  <div class="modal-box">
-    <div class="modal-title">Записать тег в XML</div>
-    <div style="font-size:12px;color:#aaa;margin-bottom:8px;word-break:break-all" id="xmlTargetPath"></div>
-    <input type="text" id="xmlTagInput" class="modal-input" style="margin-bottom:12px" placeholder="Тег (например: ls или манга)">
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closeXmlModal()">Отмена</button>
-      <button class="btn-save" onclick="runXmlGen()">Записать XML</button>
-    </div>
-  </div>
-</div>
-
-<div id="renameModal" onclick="if(event.target===this)closeRenameModal()">
-  <div class="modal-box">
-    <div class="modal-title">Переименовать</div>
-    <input type="text" id="renameInput" class="modal-input" style="margin-bottom:12px">
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closeRenameModal()">Отмена</button>
-      <button class="btn-save" onclick="confirmRename()">Сохранить</button>
-    </div>
-  </div>
-</div>
-
-<div id="itemTagsModal" onclick="if(event.target===this)closeItemTagsModal()">
-  <div class="modal-box">
-    <div class="modal-title" id="itemTagsTitle">Теги</div>
-    <div style="overflow-y:auto;max-height:65vh" id="itemTagsBody"></div>
-  </div>
-</div>
-
-<div id="delModal" onclick="if(event.target===this)closeDelModal()">
-  <div class="modal-box">
-    <div class="modal-title">Удалить папку?</div>
-    <div style="font-size:12px;color:#bbb;margin-bottom:12px;word-break:break-all" id="delTargetText"></div>
-    <div class="modal-btns">
-      <button class="btn-cancel" onclick="closeDelModal()">Отмена</button>
-      <button class="btn-danger" onclick="confirmDelete()">Удалить</button>
-    </div>
-  </div>
-</div>
+<div id="pathModal" onclick="if(event.target===this)closePathModal()"><div class="modal-box"><div class="modal-title">Настройки</div><div class="paths-list" id="pathsList"></div><div class="add-row"><input type="text" id="newPathInput" class="modal-input" placeholder="/storage/emulated/0/..."><button class="btn-add" onclick="addNewPath()">+</button></div><div style="display:flex;align-items:center;justify-content:space-between;background:#141414;border:1px solid #333;padding:8px 10px;border-radius:6px;margin-bottom:10px;"><span style="font-size:12px;color:#bbb">Кэш превью: <b id="cacheSizeVal" style="color:#fff">...</b></span><button class="btn-xml-del" onclick="clearCacheAction()">Очистить кэш</button></div><div class="modal-btns"><button class="btn-cancel" onclick="closePathModal()">Отмена</button><button class="btn-save" onclick="savePathsOnly()">Сохранить</button></div></div></div>
+<div id="xmlModal" onclick="if(event.target===this)closeXmlModal()"><div class="modal-box"><div class="modal-title">Массово добавить теги в XML</div><div style="font-size:12px;color:#aaa;margin-bottom:8px;word-break:break-all" id="xmlTargetPath"></div><input type="text" id="xmlTagG" class="modal-input" style="margin-bottom:7px" placeholder="Жанр (через запятую)"><input type="text" id="xmlTagW" class="modal-input" style="margin-bottom:7px" placeholder="Автор (через запятую)"><input type="text" id="xmlTagP" class="modal-input" style="margin-bottom:12px" placeholder="Художник (через запятую)"><div class="modal-btns"><button class="btn-cancel" onclick="closeXmlModal()">Отмена</button><button class="btn-save" onclick="runXmlGen()">Записать XML</button></div></div></div>
+<div id="xmlDel1Modal" onclick="if(event.target===this)closeXmlDelModals()"><div class="modal-box"><div class="modal-title">Удалить все XML?</div><div style="font-size:12px;color:#ccc;margin-bottom:12px;word-break:break-all" id="xmlDelPath1"></div><div class="modal-btns"><button class="btn-cancel" onclick="closeXmlDelModals()">Отмена</button><button class="btn-danger" onclick="openXmlDelStep2()">Продолжить</button></div></div></div>
+<div id="xmlDel2Modal" onclick="if(event.target===this)closeXmlDelModals()"><div class="modal-box"><div class="modal-title" style="color:#ff6b6b">ВНИМАНИЕ! Это необратимо</div><div style="font-size:12px;color:#ddd;margin-bottom:12px">Все пользовательские XML-файлы во всех вложенных подпапках будут безвозвратно удалены. Точно удалить?</div><div class="modal-btns"><button class="btn-cancel" onclick="closeXmlDelModals()">Отмена</button><button class="btn-danger" onclick="confirmXmlDelFinal()">Удалить навсегда</button></div></div></div>
+<div id="renameModal" onclick="if(event.target===this)closeRenameModal()"><div class="modal-box"><div class="modal-title">Переименовать</div><input type="text" id="renameInput" class="modal-input" style="margin-bottom:12px"><div class="modal-btns"><button class="btn-cancel" onclick="closeRenameModal()">Отмена</button><button class="btn-save" onclick="confirmRename()">Сохранить</button></div></div></div>
+<div id="itemTagsModal" onclick="if(event.target===this)closeItemTagsModal()"><div class="modal-box"><div class="modal-title" id="itemTagsTitle">Теги</div><div style="overflow-y:auto;max-height:65vh" id="itemTagsBody"></div></div></div>
+<div id="delModal" onclick="if(event.target===this)closeDelModal()"><div class="modal-box"><div class="modal-title">Удалить папку?</div><div style="font-size:12px;color:#bbb;margin-bottom:12px;word-break:break-all" id="delTargetText"></div><div class="modal-btns"><button class="btn-cancel" onclick="closeDelModal()">Отмена</button><button class="btn-danger" onclick="confirmDelete()">Удалить</button></div></div></div>
 <script>
-var comics=[],allTags=[],filteredList=[],renderedCount=0,selectedTags=new Set(),favSet=new Set(),favOnly=false,pathsList=[],xmlTarget="",ctxItem=null,subStack=[],lastScrollY=0,touchStartX=0,touchStartY=0;
-var curSortMode="pop",curCols="4",curSubCols="3",curAlbumSort="new",albumQuery="";
-var HEART_RED='<svg class="fav-badge" viewBox="0 0 24 24" fill="#ff3b5c" stroke="#000" stroke-width="1.5"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>';
-var DD_OPTS={
-  sortMode:[{v:"pop",l:"Популярные"},{v:"alpha",l:"А-Я"}],
-  cols:[{v:"3",l:"3"},{v:"4",l:"4"},{v:"5",l:"5"},{v:"6",l:"6"}],
-  subCols:[{v:"3",l:"3"},{v:"4",l:"4"},{v:"5",l:"5"},{v:"6",l:"6"}],
-  albumSort:[{v:"new",l:"Новые"},{v:"old",l:"Старые"},{v:"az",l:"А-Я"},{v:"za",l:"Я-А"},{v:"path",l:"По пути"}]
-};
-function openDd(type,btn){
-  var menu=document.getElementById("ddMenu");menu.innerHTML="";
-  var cur=type==="sortMode"?curSortMode:type==="cols"?curCols:type==="subCols"?curSubCols:curAlbumSort;
-  DD_OPTS[type].forEach(function(o){
-    var d=document.createElement("div");d.className="dd-item"+(o.v===cur?" active":"");
-    d.textContent=(type==="cols"||type==="subCols")?(o.l+" в ряд"):o.l;
-    d.onclick=function(){
-      closeDd();
-      if(type==="sortMode"){curSortMode=o.v;btn.textContent=o.l+" ▾";renderTags();}
-      else if(type==="cols"){curCols=o.v;btn.textContent=o.l+" ▾";changeCols();}
-      else if(type==="subCols"){curSubCols=o.v;btn.textContent=o.l+" ▾";changeSubCols();}
-      else if(type==="albumSort"){curAlbumSort=o.v;btn.textContent=o.l+" ▾";changeAlbumSort();}
-    };
-    menu.appendChild(d);
-  });
-  var ov=document.getElementById("ddOverlay");ov.classList.add("open");
-  var r=btn.getBoundingClientRect(),mw=menu.offsetWidth||135;
-  var left=Math.min(Math.max(8,r.left),window.innerWidth-mw-8);
-  menu.style.left=left+"px";menu.style.top=(r.bottom+4)+"px";
-}
+var comics=[],allTags=[],filteredList=[],renderedCount=0,selectedTags=new Set(),favSet=new Set(),favOnly=false,todoSet=new Set(),todoOnly=false,pathsList=[],xmlTarget="",xmlDelTarget="",ctxItem=null,ctxTile=null,subStack=[],lastScrollY=0,touchStartX=0,touchStartY=0,editingItem=null,addingTagType=null;
+var curSortMode="pop",curCols="4",curSubCols="3",curAlbumSort="new",curTagType="all",albumQuery="";
+var HEART_RED='<svg class="fav-badge" viewBox="0 0 24 24" fill="#ff1744" stroke="#000" stroke-width="1.5"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>';
+var HOURGLASS_GOLD='<svg class="todo-badge" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000" stroke-width="3.8"><path d="M6.5 7h11"/><path d="M6.5 17h11"/><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z"/><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z"/></g><g stroke="#ff1744" stroke-width="2.1"><path d="M6.5 7h11"/><path d="M6.5 17h11"/><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z"/><path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z"/></g></svg>';
+var DD_OPTS={sortMode:[{v:"pop",l:"Популярные"},{v:"alpha",l:"А-Я"}],cols:[{v:"3",l:"3"},{v:"4",l:"4"},{v:"5",l:"5"},{v:"6",l:"6"}],subCols:[{v:"3",l:"3"},{v:"4",l:"4"},{v:"5",l:"5"},{v:"6",l:"6"}],albumSort:[{v:"new",l:"Новые"},{v:"old",l:"Старые"},{v:"file",l:"По дате файлов"},{v:"az",l:"А-Я"},{v:"za",l:"Я-А"},{v:"rnd",l:"Рандом"},{v:"path",l:"По пути"}],tagType:[{v:"all",l:"Все"},{v:"g",l:"Жанр"},{v:"p",l:"Художник"},{v:"w",l:"Автор"}]};
+function openDd(type,btn){var menu=document.getElementById("ddMenu");menu.innerHTML="";var cur=type==="sortMode"?curSortMode:type==="cols"?curCols:type==="subCols"?curSubCols:type==="tagType"?curTagType:curAlbumSort;DD_OPTS[type].forEach(function(o){var d=document.createElement("div");d.className="dd-item"+(o.v===cur?" active":"");var suf="";if(type==="tagType"){var cTag=o.v==="all"?allTags.length:allTags.filter(function(t){return t.type===o.v;}).length;suf=" ("+cTag+")";}d.textContent=(type==="cols"||type==="subCols")?(o.l+" в ряд"):(o.l+suf);d.onclick=function(){closeDd();if(type==="sortMode"){curSortMode=o.v;btn.textContent=o.l+" ▾";renderTags();}else if(type==="cols"){curCols=o.v;btn.textContent=o.l+" ▾";changeCols();}else if(type==="subCols"){curSubCols=o.v;btn.textContent=o.l+" ▾";changeSubCols();}else if(type==="tagType"){curTagType=o.v;updateTagTypeBtn();renderTags();}else if(type==="albumSort"){curAlbumSort=o.v;btn.textContent=o.l+" ▾";changeAlbumSort();}};menu.appendChild(d);});var ov=document.getElementById("ddOverlay");ov.classList.add("open");var r=btn.getBoundingClientRect(),mw=menu.offsetWidth||135;menu.style.left=Math.min(Math.max(8,r.left),window.innerWidth-mw-8)+"px";menu.style.top=(r.bottom+4)+"px";}
 function closeDd(){document.getElementById("ddOverlay").classList.remove("open");}
-function onAlbumSearchInput(){
-  var v=document.getElementById("albumSearch").value;
-  document.getElementById("clearAlbumBtn").classList.toggle("show",v.length>0);
-  albumQuery=v.trim().toLowerCase();
-  renderComics();
-}
-function clearAlbumSearch(){
-  document.getElementById("albumSearch").value="";
-  document.getElementById("clearAlbumBtn").classList.remove("show");
-  albumQuery="";
-  renderComics();
-}
-function onSearchInput(){
-  var v=document.getElementById("tagSearch").value;
-  document.getElementById("clearSearchBtn").classList.toggle("show",v.length>0);
-  renderTags();
-}
-function clearSearch(){
-  document.getElementById("tagSearch").value="";
-  document.getElementById("clearSearchBtn").classList.remove("show");
-  renderTags();
-}
-function changeCols(){
-  localStorage.setItem("cols",curCols);
-  document.getElementById("results").style.gridTemplateColumns="repeat("+curCols+",minmax(0,1fr))";
-}
-function changeSubCols(){
-  localStorage.setItem("subCols",curSubCols);
-  document.getElementById("subGrid").style.gridTemplateColumns="repeat("+curSubCols+",minmax(0,1fr))";
-}
-function changeAlbumSort(){
-  localStorage.setItem("albumSort",curAlbumSort);
-  renderComics();
-}
-function toggleFavFilter(){
-  favOnly=!favOnly;
-  document.getElementById("favFilterBtn").classList.toggle("active",favOnly);
-  renderComics();
-}
-function saveFavorites(){
-  if(typeof Android!=="undefined")Android.saveFavoritesJson(JSON.stringify(Array.from(favSet)));
-}
-function openPathModal(){
-  pathsList=JSON.parse(Android.getPathsJson()||"[]");
-  renderPathsList();
-  document.getElementById("pathModal").classList.add("open");
-}
+function syncCountDim(){var v=document.getElementById("albumSearch").value,ce=document.getElementById("count");if(ce)ce.classList.toggle("dim",v.length>11);}
+function onAlbumSearchInput(){var v=document.getElementById("albumSearch").value;document.getElementById("clearAlbumBtn").classList.toggle("show",v.length>0);syncCountDim();albumQuery=v.trim().toLowerCase();renderComics();}
+function clearAlbumSearch(){document.getElementById("albumSearch").value="";document.getElementById("clearAlbumBtn").classList.remove("show");syncCountDim();albumQuery="";renderComics();}
+function onSearchInput(){var v=document.getElementById("tagSearch").value;document.getElementById("clearSearchBtn").classList.toggle("show",v.length>0);renderTags();}
+function clearSearch(){document.getElementById("tagSearch").value="";document.getElementById("clearSearchBtn").classList.remove("show");renderTags();}
+function changeCols(){localStorage.setItem("cols",curCols);document.getElementById("results").style.gridTemplateColumns="repeat("+curCols+",minmax(0,1fr))";}
+function changeSubCols(){localStorage.setItem("subCols",curSubCols);document.getElementById("subGrid").style.gridTemplateColumns="repeat("+curSubCols+",minmax(0,1fr))";}
+function changeAlbumSort(){localStorage.setItem("albumSort",curAlbumSort);renderComics();}
+function toggleFavFilter(){favOnly=!favOnly;document.getElementById("favFilterBtn").classList.toggle("active",favOnly);renderComics();}
+function toggleTodoFilter(){todoOnly=!todoOnly;document.getElementById("todoFilterBtn").classList.toggle("active",todoOnly);renderComics();}
+function saveFavorites(){if(typeof Android!=="undefined")Android.saveFavoritesJson(JSON.stringify(Array.from(favSet)));}
+function saveTodo(){if(typeof Android!=="undefined")Android.saveTodoJson(JSON.stringify(Array.from(todoSet)));}
+function updateTagTypeBtn(){var b=document.getElementById("tagTypeBtn");if(!b)return;var lbl=curTagType==="g"?"Жанр":curTagType==="p"?"Художник":curTagType==="w"?"Автор":"Все";var cTag=curTagType==="all"?allTags.length:allTags.filter(function(t){return t.type===curTagType;}).length;b.textContent=lbl+" ("+cTag+") ▾";}
+function openPathModal(){try{pathsList=JSON.parse(Android.getPathsJson()||"[]");}catch(e){pathsList=[];}renderPathsList();try{document.getElementById("cacheSizeVal").textContent=Android.getCacheStats();}catch(e){document.getElementById("cacheSizeVal").textContent="0.0 МБ";}document.getElementById("pathModal").classList.add("open");}
 function closePathModal(){document.getElementById("pathModal").classList.remove("open");}
-function renderPathsList(){
-  var box=document.getElementById("pathsList");box.innerHTML="";
-  pathsList.forEach(function(item,idx){
-    var row=document.createElement("div");row.className="path-row";
-    var cb=document.createElement("input");cb.type="checkbox";cb.className="path-cb";cb.checked=item.enabled!==false;
-    cb.onchange=function(){pathsList[idx].enabled=cb.checked;renderPathsList();};
-    var txt=document.createElement("div");txt.className="path-txt"+(cb.checked?"":" off");txt.textContent=item.path;
-    var bXml=document.createElement("button");bXml.className="btn-xml";bXml.textContent="+XML";bXml.onclick=function(){openXmlModal(item.path);};
-    var bXmlDel=document.createElement("button");bXmlDel.className="btn-xml-del";bXmlDel.textContent="-XML";bXmlDel.onclick=function(){runXmlDel(item.path);};
-    var bDel=document.createElement("button");bDel.className="btn-del";bDel.textContent="✕";bDel.onclick=function(){pathsList.splice(idx,1);renderPathsList();};
-    row.appendChild(cb);row.appendChild(txt);row.appendChild(bXml);row.appendChild(bXmlDel);row.appendChild(bDel);
-    box.appendChild(row);
-  });
-}
-function addNewPath(){
-  var inp=document.getElementById("newPathInput"),v=inp.value.trim();
-  if(!v)return;pathsList.push({path:v,enabled:true});inp.value="";renderPathsList();
-}
-function savePathsOnly(){
-  var inp=document.getElementById("newPathInput"),v=inp.value.trim();
-  if(v){pathsList.push({path:v,enabled:true});inp.value="";}
-  Android.savePathsJson(JSON.stringify(pathsList));
-  closePathModal();
-}
-function openXmlModal(p){
-  xmlTarget=p;document.getElementById("xmlTargetPath").textContent=p;
-  document.getElementById("xmlTagInput").value="";
-  document.getElementById("xmlModal").classList.add("open");
-}
+function clearCacheAction(){Android.clearAppCache();document.getElementById("cacheSizeVal").textContent=Android.getCacheStats();}
+function renderPathsList(){var box=document.getElementById("pathsList");box.innerHTML="";pathsList.forEach(function(item,idx){var row=document.createElement("div");row.className="path-row";var cb=document.createElement("input");cb.type="checkbox";cb.className="path-cb";cb.checked=item.enabled!==false;cb.onchange=function(){pathsList[idx].enabled=cb.checked;renderPathsList();};var txt=document.createElement("div");txt.className="path-txt"+(cb.checked?"":" off");txt.textContent=item.path;var bXml=document.createElement("button");bXml.className="btn-xml";bXml.textContent="+XML";bXml.onclick=function(){openXmlModal(item.path);};var bXmlDel=document.createElement("button");bXmlDel.className="btn-xml-del";bXmlDel.textContent="-XML";bXmlDel.onclick=function(){runXmlDel(item.path);};var bDel=document.createElement("button");bDel.className="btn-del";bDel.textContent="✕";bDel.onclick=function(){pathsList.splice(idx,1);renderPathsList();};row.appendChild(cb);row.appendChild(txt);row.appendChild(bXml);row.appendChild(bXmlDel);row.appendChild(bDel);box.appendChild(row);});}
+function addNewPath(){var inp=document.getElementById("newPathInput"),v=inp.value.trim();if(!v)return;pathsList.push({path:v,enabled:true});inp.value="";renderPathsList();}
+function savePathsOnly(){var inp=document.getElementById("newPathInput"),v=inp.value.trim();if(v){pathsList.push({path:v,enabled:true});inp.value="";}Android.savePathsJson(JSON.stringify(pathsList));closePathModal();}
+function openXmlModal(p){xmlTarget=p;document.getElementById("xmlTargetPath").textContent=p;document.getElementById("xmlTagG").value="";document.getElementById("xmlTagW").value="";document.getElementById("xmlTagP").value="";document.getElementById("xmlModal").classList.add("open");}
 function closeXmlModal(){document.getElementById("xmlModal").classList.remove("open");}
-function runXmlGen(){
-  var tag=document.getElementById("xmlTagInput").value.trim();closeXmlModal();
-  document.getElementById("loaderSub").textContent="Запись XML...";
-  document.getElementById("loaderModal").classList.add("open");
-  setTimeout(function(){Android.overwriteCustomXmlForDir(xmlTarget,tag);},50);
-}
-function runXmlDel(p){
-  document.getElementById("loaderSub").textContent="Очистка XML...";
-  document.getElementById("loaderModal").classList.add("open");
-  setTimeout(function(){Android.deleteCustomXmlForDir(p);},50);
-}
+function runXmlGen(){var g=document.getElementById("xmlTagG").value.trim(),w=document.getElementById("xmlTagW").value.trim(),p=document.getElementById("xmlTagP").value.trim();closeXmlModal();document.getElementById("loaderSub").textContent="Запись XML...";document.getElementById("loaderModal").classList.add("open");setTimeout(function(){Android.overwriteCustomXmlMulti(xmlTarget,g,w,p);},50);}
+function runXmlDel(p){xmlDelTarget=p;document.getElementById("xmlDelPath1").textContent="Будут удалены все custom XML в: "+p;document.getElementById("xmlDel1Modal").classList.add("open");}
+function openXmlDelStep2(){document.getElementById("xmlDel1Modal").classList.remove("open");document.getElementById("xmlDel2Modal").classList.add("open");}
+function closeXmlDelModals(){document.getElementById("xmlDel1Modal").classList.remove("open");document.getElementById("xmlDel2Modal").classList.remove("open");}
+function confirmXmlDelFinal(){closeXmlDelModals();document.getElementById("loaderSub").textContent="Очистка XML...";document.getElementById("loaderModal").classList.add("open");setTimeout(function(){Android.deleteCustomXmlForDir(xmlDelTarget);},50);}
 function onXmlGenComplete(){document.getElementById("loaderModal").classList.remove("open");}
-function openRenameModal(c){
-  ctxItem=c;document.getElementById("renameInput").value=c.folder;
-  document.getElementById("renameModal").classList.add("open");
-}
+function openRenameModal(c){ctxItem=c;document.getElementById("renameInput").value=c.folder;document.getElementById("renameModal").classList.add("open");}
 function closeRenameModal(){document.getElementById("renameModal").classList.remove("open");}
-function confirmRename(){
-  var nv=document.getElementById("renameInput").value.trim();
-  if(!nv||!ctxItem)return;
-  var np=Android.renameItem(ctxItem.path,nv);
-  closeRenameModal();
-  if(np){
-    if(favSet.has(ctxItem.path)){favSet.delete(ctxItem.path);favSet.add(np);saveFavorites();}
-    buildData(Android.loadCache());
-    if(subStack.length>0)renderSubFolder();
-  }
-}
-function openDelModal(c){
-  ctxItem=c;document.getElementById("delTargetText").textContent=c.path;
-  document.getElementById("delModal").classList.add("open");
-}
+function confirmRename(){var nv=document.getElementById("renameInput").value.trim();if(!nv||!ctxItem)return;var np=Android.renameItem(ctxItem.path,nv);closeRenameModal();if(np){if(favSet.has(ctxItem.path)){favSet.delete(ctxItem.path);favSet.add(np);saveFavorites();}if(todoSet.has(ctxItem.path)){todoSet.delete(ctxItem.path);todoSet.add(np);saveTodo();}buildData(Android.loadCache());if(subStack.length>0)renderSubFolder();}}
+function openDelModal(c){ctxItem=c;document.getElementById("delTargetText").textContent=c.path;document.getElementById("delModal").classList.add("open");}
 function closeDelModal(){document.getElementById("delModal").classList.remove("open");}
-function confirmDelete(){
-  if(!ctxItem)return;
-  var ok=Android.deleteItem(ctxItem.path);
-  closeDelModal();
-  if(ok){
-    favSet.delete(ctxItem.path);saveFavorites();
-    buildData(Android.loadCache());
-    if(subStack.length>0)renderSubFolder();
-  }
-}
-function parseTagItem(raw){
-  if(raw.indexOf("g:")===0)return{raw:raw,type:"g",label:raw.slice(2)};
-  if(raw.indexOf("p:")===0)return{raw:raw,type:"p",label:raw.slice(2)};
-  if(raw.indexOf("w:")===0)return{raw:raw,type:"w",label:raw.slice(2)};
-  return{raw:raw,type:"g",label:raw};
-}
-function buildData(raw){
-  comics=JSON.parse(raw||"[]");
-  var counts={},types={};
-  for(var i=0;i<comics.length;i++){
-    if(comics[i].isGroup)continue;
-    var ts=comics[i].tags||[];
-    for(var j=0;j<ts.length;j++){
-      var pt=parseTagItem(ts[j]);
-      counts[pt.raw]=(counts[pt.raw]||0)+1;
-      types[pt.raw]=pt.type;
-    }
-  }
-  allTags=Object.keys(counts).map(function(k){return{raw:k,type:types[k],name:parseTagItem(k).label,count:counts[k]};});
-  renderTags();renderComics();
-}
-function rescan(){
-  document.getElementById("loaderSub").textContent="Сканирую папки: 0...";
-  document.getElementById("loaderModal").classList.add("open");
-  setTimeout(function(){Android.startScanAsync();},60);
-}
+function confirmDelete(){if(!ctxItem)return;var ok=Android.deleteItem(ctxItem.path);closeDelModal();if(ok){favSet.delete(ctxItem.path);saveFavorites();todoSet.delete(ctxItem.path);saveTodo();buildData(Android.loadCache());if(subStack.length>0)renderSubFolder();}}
+function parseTagItem(raw){if(raw.indexOf("g:")===0)return{raw:raw,type:"g",label:raw.slice(2)};if(raw.indexOf("p:")===0)return{raw:raw,type:"p",label:raw.slice(2)};if(raw.indexOf("w:")===0)return{raw:raw,type:"w",label:raw.slice(2)};return{raw:raw,type:"g",label:raw};}
+function buildData(raw){comics=JSON.parse(raw||"[]");var ccMap={};try{if(typeof Android!=="undefined")ccMap=JSON.parse(Android.getCustomCoversJson()||"{}");}catch(e){}comics.forEach(function(it){if(ccMap[it.path]){it.cover=ccMap[it.path];it.orig=ccMap[it.path];}});var counts={},types={};for(var i=0;i<comics.length;i++){if(comics[i].isGroup)continue;var ts=comics[i].tags||[];for(var j=0;j<ts.length;j++){var pt=parseTagItem(ts[j]);counts[pt.raw]=(counts[pt.raw]||0)+1;types[pt.raw]=pt.type;}}allTags=Object.keys(counts).map(function(k){return{raw:k,type:types[k],name:parseTagItem(k).label,count:counts[k]};});updateTagTypeBtn();renderTags();renderComics();}
+function rescan(){document.getElementById("loaderSub").textContent="Сканирую папки: 0...";document.getElementById("loaderModal").classList.add("open");setTimeout(function(){Android.startScanAsync();},60);}
 function onScanProgress(cnt){document.getElementById("loaderSub").textContent="Сканирую папки: "+cnt+"...";}
 function onScanComplete(){document.getElementById("loaderModal").classList.remove("open");buildData(Android.loadCache());}
-function renderSelectedChips(){
-  var box=document.getElementById("selectedChips");
-  if(!box)return;
-  box.innerHTML="";
-  selectedTags.forEach(function(raw){
-    var pt=parseTagItem(raw);
-    var ch=document.createElement("span");
-    ch.className="sel-chip";
-    ch.innerHTML=pt.label+"<b>✕</b>";
-    ch.querySelector("b").onclick=function(e){
-      e.stopPropagation();
-      selectedTags.delete(raw);
-      renderTags();renderComics();
-    };
-    box.appendChild(ch);
-  });
-  var inp=document.getElementById("tagSearch");
-  if(inp)inp.placeholder=selectedTags.size>0?"+ тег...":"Поиск тегов...";
-}
-function renderTags(){
-  renderSelectedChips();
-  var f=document.getElementById("tagSearch").value.toLowerCase(),s=curSortMode,box=document.getElementById("tagsContainer");
-  box.innerHTML="";
-  var list=allTags.filter(function(t){return t.name.toLowerCase().indexOf(f)!==-1;});
-  if(s==="pop")list.sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name);});
-  else list.sort(function(a,b){return a.name.localeCompare(b.name);});
-  list.forEach(function(o){
-    var sp=document.createElement("span");
-    sp.className="tag t-"+o.type+(selectedTags.has(o.raw)?" active":"");
-    sp.innerHTML=o.name+"<span>("+o.count+")</span>";
-    sp.onclick=function(){selectedTags.has(o.raw)?selectedTags.delete(o.raw):selectedTags.add(o.raw);renderTags();renderComics();};
-    box.appendChild(sp);
-  });
-}
-function resetTags(){
-  selectedTags.clear();favOnly=false;
-  document.getElementById("favFilterBtn").classList.remove("active");
-  clearSearch();renderComics();
-}
-function matchesFilter(c){
-  if(favOnly&&!favSet.has(c.path))return false;
-  if(albumQuery&&c.folder.toLowerCase().indexOf(albumQuery)===-1)return false;
-  if(selectedTags.size===0)return true;
-  if(c.isGroup)return false;
-  var ok=true;
-  selectedTags.forEach(function(t){if((c.tags||[]).indexOf(t)===-1)ok=false;});
-  return ok;
-}
-function renderComics(){
-  var cntEl=document.getElementById("count");
-  cntEl.textContent="...";
-  setTimeout(function(){
-    var res=document.getElementById("results"),as=curAlbumSort;
-    res.innerHTML="";renderedCount=0;
-    if(as==="path"&&selectedTags.size===0&&!favOnly&&!albumQuery){
-      var groups=comics.filter(function(c){return c.isGroup&&c.isRootChild;});
-      var direct=comics.filter(function(c){return !c.isGroup&&c.isRootChild;});
-      groups.sort(function(a,b){return a.folder.localeCompare(b.folder);});
-      direct.sort(function(a,b){return a.folder.localeCompare(b.folder);});
-      filteredList=[];
-      groups.forEach(function(g){g._sepBefore=false;filteredList.push(g);});
-      direct.forEach(function(d,idx){d._sepBefore=(idx===0&&groups.length>0);filteredList.push(d);});
-      cntEl.textContent=String(filteredList.length);
-      appendBatch(120);return;
-    }
-    filteredList=comics.filter(function(c){
-      if(favOnly||albumQuery)return matchesFilter(c);
-      return !c.isGroup&&matchesFilter(c);
-    });
-    filteredList.forEach(function(c){c._sepBefore=false;});
-    if(as==="new")filteredList.sort(function(a,b){return(b.mtime||0)-(a.mtime||0)||a.folder.localeCompare(b.folder);});
-    else if(as==="old")filteredList.sort(function(a,b){return(a.mtime||0)-(b.mtime||0)||a.folder.localeCompare(b.folder);});
-    else if(as==="za")filteredList.sort(function(a,b){return b.folder.localeCompare(a.folder);});
-    else filteredList.sort(function(a,b){return a.folder.localeCompare(b.folder);});
-    cntEl.textContent=String(filteredList.length);
-    appendBatch(120);
-  },16);
-}
+function renderSelectedChips(){var box=document.getElementById("selectedChips");if(!box)return;box.innerHTML="";selectedTags.forEach(function(raw){var pt=parseTagItem(raw);var ch=document.createElement("span");ch.className="sel-chip";ch.innerHTML=pt.label+"<b>✕</b>";ch.querySelector("b").onclick=function(e){e.stopPropagation();selectedTags.delete(raw);renderTags();renderComics();};box.appendChild(ch);});var inp=document.getElementById("tagSearch");if(inp)inp.placeholder=selectedTags.size>0?"+ тег...":"Поиск тегов...";}
+function renderTags(){renderSelectedChips();var f=document.getElementById("tagSearch").value.toLowerCase(),s=curSortMode,box=document.getElementById("tagsContainer");box.innerHTML="";var typeRank={g:0,p:1,w:2};var list=allTags.filter(function(t){return(curTagType==="all"||t.type===curTagType)&&t.name.toLowerCase().indexOf(f)!==-1;});list.sort(function(a,b){if(s==="pop")return b.count-a.count||(typeRank[a.type]-typeRank[b.type])||a.name.localeCompare(b.name);return(typeRank[a.type]-typeRank[b.type])||a.name.localeCompare(b.name);});list.forEach(function(o){var sp=document.createElement("span");sp.className="tag t-"+o.type+(selectedTags.has(o.raw)?" active":"");sp.innerHTML=o.name+"<span>("+o.count+")</span>";sp.onclick=function(){selectedTags.has(o.raw)?selectedTags.delete(o.raw):selectedTags.add(o.raw);renderTags();renderComics();};box.appendChild(sp);});}
+function resetTags(){selectedTags.clear();favOnly=false;todoOnly=false;curTagType="all";document.getElementById("favFilterBtn").classList.remove("active");document.getElementById("todoFilterBtn").classList.remove("active");updateTagTypeBtn();clearSearch();renderComics();}
+function matchesFilter(c){if(favOnly&&!favSet.has(c.path))return false;if(todoOnly&&!todoSet.has(c.path))return false;if(albumQuery&&c.folder.toLowerCase().indexOf(albumQuery)===-1)return false;if(selectedTags.size===0)return true;if(c.isGroup)return false;var ok=true;selectedTags.forEach(function(t){if((c.tags||[]).indexOf(t)===-1)ok=false;});return ok;}
+function renderComics(){var cntEl=document.getElementById("count");cntEl.textContent="...";setTimeout(function(){var res=document.getElementById("results"),as=curAlbumSort;res.innerHTML="";renderedCount=0;if(as==="path"&&selectedTags.size===0&&!favOnly&&!todoOnly&&!albumQuery){var groups=comics.filter(function(c){return c.isGroup&&c.isRootChild;});var direct=comics.filter(function(c){return !c.isGroup&&c.isRootChild;});groups.sort(function(a,b){return a.folder.localeCompare(b.folder);});direct.sort(function(a,b){return a.folder.localeCompare(b.folder);});filteredList=[];groups.forEach(function(g){g._sepBefore=false;filteredList.push(g);});direct.forEach(function(d,idx){d._sepBefore=(idx===0&&groups.length>0);filteredList.push(d);});cntEl.textContent=String(filteredList.length);appendBatch(300);return;}filteredList=comics.filter(function(c){if(favOnly||todoOnly||albumQuery)return matchesFilter(c);return !c.isGroup&&matchesFilter(c);});filteredList.forEach(function(c){c._sepBefore=false;});if(as==="new")filteredList.sort(function(a,b){return(b.mtime||0)-(a.mtime||0)||a.folder.localeCompare(b.folder);});else if(as==="old")filteredList.sort(function(a,b){return(a.mtime||0)-(b.mtime||0)||a.folder.localeCompare(b.folder);});else if(as==="file")filteredList.sort(function(a,b){return(b.fileMtime||b.mtime||0)-(a.fileMtime||a.mtime||0)||a.folder.localeCompare(b.folder);});else if(as==="rnd"){for(var ri=filteredList.length-1;ri>0;ri--){var rj=Math.floor(Math.random()*(ri+1));var tmp=filteredList[ri];filteredList[ri]=filteredList[rj];filteredList[rj]=tmp;}}else if(as==="za")filteredList.sort(function(a,b){return b.folder.localeCompare(a.folder);});else filteredList.sort(function(a,b){return a.folder.localeCompare(b.folder);});cntEl.textContent=String(filteredList.length);appendBatch(300);},16);}
+function renderTileBadges(tile,p){var old=tile.querySelector(".tile-badges");if(old)old.remove();var hf=favSet.has(p),ht=todoSet.has(p);if(!hf&&!ht)return;var box=document.createElement("div");box.className="tile-badges";if(hf)box.insertAdjacentHTML("beforeend",HEART_RED);if(ht)box.insertAdjacentHTML("beforeend",HOURGLASS_GOLD);tile.appendChild(box);}
 function makeFallback(n){var d=document.createElement("div");d.className="no-cover";d.textContent=n;return d;}
-function createTile(c,gold){
-  var tile=document.createElement("div");
-  tile.className="tile"+(gold?" group-gold":"");
-  if(c.cover||c.orig){
-    var img=document.createElement("img");img.src=c.cover||c.orig;
-    img.onerror=function(){if(c.orig&&img.src!==c.orig)img.src=c.orig;else{tile.innerHTML="";tile.appendChild(makeFallback(c.folder));if(favSet.has(c.path))tile.insertAdjacentHTML("beforeend",HEART_RED);}};
-    tile.appendChild(img);
-  }else tile.appendChild(makeFallback(c.folder));
-  if(favSet.has(c.path))tile.insertAdjacentHTML("beforeend",HEART_RED);
-  var pt=null,lp=false,tx=0,ty=0;
-  var start=function(e){
-    lp=false;tile.classList.add("pressing");
-    var t=e.touches?e.touches[0]:e;tx=t.clientX;ty=t.clientY;
-    pt=setTimeout(function(){lp=true;tile.classList.remove("pressing");Android.vibrateShort();openCtxMenu(c,tx,ty);},450);
-  };
-  var cancel=function(){clearTimeout(pt);tile.classList.remove("pressing");};
-  tile.oncontextmenu=function(e){e.preventDefault();};
-  tile.addEventListener("touchstart",start,{passive:true});
-  tile.addEventListener("touchend",cancel);
-  tile.addEventListener("touchmove",cancel);
-  tile.onclick=function(){
-    if(lp)return;
-    if(c.isGroup)openSubFolder(c);
-    else Android.openGallery(c.path,c.folder);
-  };
-  return tile;
-}
-function appendBatch(n){
-  var res=document.getElementById("results"),end=Math.min(renderedCount+n,filteredList.length);
-  for(var i=renderedCount;i<end;i++){
-    var c=filteredList[i];
-    if(c._sepBefore){var sep=document.createElement("div");sep.className="grid-sep";res.appendChild(sep);}
-    res.appendChild(createTile(c,c.isGroup));
-  }
-  renderedCount=end;
-}
-function openItemTagsModal(c){
-  document.getElementById("itemTagsTitle").textContent="Теги: "+c.folder;
-  var body=document.getElementById("itemTagsBody");body.innerHTML="";
-  var rawList=(c.tags||[]).map(parseTagItem);
-  var secs=[{t:"g",name:"Жанр"},{t:"w",name:"Автор"},{t:"p",name:"Художник"}];
-  var total=0;
-  secs.forEach(function(sec){
-    var arr=rawList.filter(function(x){return x.type===sec.t;});
-    if(arr.length===0)return;
-    total+=arr.length;
-    var st=document.createElement("div");st.className="tag-sec-title";st.textContent=sec.name;
-    body.appendChild(st);
-    var box=document.createElement("div");box.className="tag-sec-box";
-    arr.forEach(function(item){
-      var sp=document.createElement("span");
-      sp.className="tag t-"+item.type+(selectedTags.has(item.raw)?" active":"");
-      sp.textContent=item.label;
-      sp.onclick=function(){
-        closeItemTagsModal();
-        if(subStack.length>0){subStack=[];document.getElementById("subView").classList.remove("open");document.getElementById("mainView").style.display="block";}
-        selectedTags.clear();
-        selectedTags.add(item.raw);
-        renderTags();renderComics();
-        window.scrollTo(0,0);
-      };
-      box.appendChild(sp);
-    });
-    body.appendChild(box);
-  });
-  if(total===0)body.innerHTML='<div style="font-size:13px;color:#888;padding:8px 0">Теги не заданы</div>';
-  document.getElementById("itemTagsModal").classList.add("open");
-}
+function createTile(c,gold){var tile=document.createElement("div");tile.className="tile"+(gold?" group-gold":"");tile.dataset.path=c.path;if(c.cover||c.orig){var img=document.createElement("img");img.src=c.cover||c.orig;img.onerror=function(){if(c.orig&&img.src!==c.orig)img.src=c.orig;else{tile.innerHTML="";tile.appendChild(makeFallback(c.folder));renderTileBadges(tile,c.path);}};tile.appendChild(img);}else tile.appendChild(makeFallback(c.folder));renderTileBadges(tile,c.path);var pt=null,lp=false,tx=0,ty=0;var start=function(e){lp=false;tile.classList.add("pressing");var t=e.touches?e.touches[0]:e;tx=t.clientX;ty=t.clientY;pt=setTimeout(function(){lp=true;tile.classList.remove("pressing");Android.vibrateShort();openCtxMenu(c,tx,ty,tile);},450);};var cancel=function(){clearTimeout(pt);tile.classList.remove("pressing");};tile.oncontextmenu=function(e){e.preventDefault();};tile.addEventListener("touchstart",start,{passive:true});tile.addEventListener("touchend",cancel);tile.addEventListener("touchmove",cancel);tile.onclick=function(){if(lp)return;if(c.isGroup)openSubFolder(c);else Android.openGallery(c.path,c.folder);};return tile;}
+function appendBatch(n){var res=document.getElementById("results"),end=Math.min(renderedCount+n,filteredList.length);for(var i=renderedCount;i<end;i++){var c=filteredList[i];if(c._sepBefore){var sep=document.createElement("div");sep.className="grid-sep";res.appendChild(sep);}res.appendChild(createTile(c,c.isGroup));}renderedCount=end;}
+function addTagToEditingItem(rawTag){if(!editingItem)return;if(!editingItem.tags)editingItem.tags=[];if(editingItem.tags.indexOf(rawTag)===-1){editingItem.tags.push(rawTag);Android.updateItemTags(editingItem.path,JSON.stringify(editingItem.tags));buildData(Android.loadCache());var fresh=comics.find(function(x){return x.path===editingItem.path;});if(fresh)editingItem=fresh;}addingTagType=null;renderItemTagsEditor();}
+function removeTagFromEditingItem(rawTag){if(!editingItem||!editingItem.tags)return;editingItem.tags=editingItem.tags.filter(function(t){return t!==rawTag;});Android.updateItemTags(editingItem.path,JSON.stringify(editingItem.tags));buildData(Android.loadCache());var fresh=comics.find(function(x){return x.path===editingItem.path;});if(fresh)editingItem=fresh;renderItemTagsEditor();}
+function openItemTagsModal(c){editingItem=c;addingTagType=null;document.getElementById("itemTagsTitle").textContent="Теги: "+c.folder;renderItemTagsEditor();document.getElementById("itemTagsModal").classList.add("open");}
+function renderItemTagsEditor(){var c=editingItem;if(!c)return;var body=document.getElementById("itemTagsBody");body.innerHTML="";var rawList=(c.tags||[]).map(parseTagItem);var secs=[{t:"g",name:"Жанр"},{t:"w",name:"Автор"},{t:"p",name:"Художник"}];secs.forEach(function(sec){var hdr=document.createElement("div");hdr.className="tag-sec-hdr";var st=document.createElement("div");st.className="tag-sec-title";st.textContent=sec.name;var addB=document.createElement("button");addB.className="tag-add-btn";addB.textContent="+";addB.onclick=function(){addingTagType=(addingTagType===sec.t)?null:sec.t;renderItemTagsEditor();};hdr.appendChild(st);hdr.appendChild(addB);body.appendChild(hdr);if(addingTagType===sec.t){var addWrap=document.createElement("div");addWrap.style.marginBottom="6px";var row=document.createElement("div");row.style.display="flex";row.style.gap="6px";var inp=document.createElement("input");inp.className="modal-input";inp.style.padding="6px 8px";inp.placeholder="Введите "+sec.name.toLowerCase()+"...";var okB=document.createElement("button");okB.className="btn-save";okB.style.flex="0 0 auto";okB.style.padding="6px 12px";okB.textContent="OK";okB.onclick=function(){var v=inp.value.trim();if(v)addTagToEditingItem(sec.t+":"+v);};row.appendChild(inp);row.appendChild(okB);addWrap.appendChild(row);var acBox=document.createElement("div");acBox.className="ac-box";inp.oninput=function(){var q=inp.value.trim().toLowerCase();acBox.innerHTML="";if(!q)return;var matches=allTags.filter(function(x){return x.type===sec.t&&x.name.toLowerCase().indexOf(q)===0&&(c.tags||[]).indexOf(x.raw)===-1;});matches.slice(0,25).forEach(function(m){var s=document.createElement("span");s.className="tag t-"+sec.t;s.textContent=m.name;s.onclick=function(){addTagToEditingItem(m.raw);};acBox.appendChild(s);});};addWrap.appendChild(acBox);body.appendChild(addWrap);setTimeout(function(){inp.focus();},30);}var box=document.createElement("div");box.className="tag-sec-box";var arr=rawList.filter(function(x){return x.type===sec.t;});arr.forEach(function(item){var sp=document.createElement("span");sp.className="tag t-"+item.type+(selectedTags.has(item.raw)?" active":"");sp.textContent=item.label;sp.onclick=function(){closeItemTagsModal();if(subStack.length>0){subStack=[];document.getElementById("subView").classList.remove("open");var mv=document.getElementById("mainView");mv.style.visibility="";mv.style.height="";mv.style.overflow="";var sy=savedMainScroll;window.scrollTo(0,sy);setTimeout(function(){window.scrollTo(0,sy);},20);}selectedTags.clear();selectedTags.add(item.raw);renderTags();renderComics();window.scrollTo(0,0);};var delX=document.createElement("b");delX.className="tag-del-x";delX.textContent="✕";delX.onclick=function(e){e.stopPropagation();removeTagFromEditingItem(item.raw);};sp.appendChild(delX);box.appendChild(sp);});body.appendChild(box);});}
 function closeItemTagsModal(){document.getElementById("itemTagsModal").classList.remove("open");}
-
-function openCtxMenu(c,x,y){
-  if(window.getSelection)window.getSelection().removeAllRanges();
-  var menu=document.getElementById("ctxMenu"),isFav=favSet.has(c.path);
-  menu.innerHTML="";
-  var items=[
-    {label:"Теги",fn:function(){openItemTagsModal(c);}},
-    {label:"Копировать адрес",fn:function(){Android.copyPath(c.path);}},
-    {label:isFav?"Убрать из избранного":"В избранное",fn:function(){isFav?favSet.delete(c.path):favSet.add(c.path);saveFavorites();renderComics();if(subStack.length>0)renderSubFolder();}},
-    {label:"Переименовать",fn:function(){openRenameModal(c);}},
-    {label:"Удалить",danger:true,fn:function(){openDelModal(c);}}
-  ];
-  items.forEach(function(it){
-    var d=document.createElement("div");d.className="ctx-item"+(it.danger?" danger":"");d.textContent=it.label;
-    d.onclick=function(){closeCtxMenu();it.fn();};menu.appendChild(d);
-  });
-  var ov=document.getElementById("ctxOverlay");ov.classList.add("open");
-  var mw=menu.offsetWidth||190,mh=menu.offsetHeight||165;
-  var left=Math.min(Math.max(8,x-mw/2),window.innerWidth-mw-8);
-  var top=Math.min(Math.max(8,y),window.innerHeight-mh-8);
-  menu.style.left=left+"px";menu.style.top=top+"px";
-}
+function openCtxMenu(c,x,y,tileEl){ctxTile=tileEl||null;if(window.getSelection)window.getSelection().removeAllRanges();var menu=document.getElementById("ctxMenu"),isFav=favSet.has(c.path),isTodo=todoSet.has(c.path);menu.innerHTML="";var items=[];if(!c.isGroup)items.push({label:"Теги",fn:function(){openItemTagsModal(c);}});items.push({label:"Копировать адрес",fn:function(){Android.copyPath(c.path);}});items.push({label:isFav?"Убрать из избранного":"В избранное",fn:function(){isFav?favSet.delete(c.path):favSet.add(c.path);saveFavorites();if(favOnly)renderComics();else{if(ctxTile)renderTileBadges(ctxTile,c.path);document.querySelectorAll(".tile").forEach(function(el){if(el.dataset.path===c.path)renderTileBadges(el,c.path);});}}});items.push({label:isTodo?"Убрать из проверки":"Проверить источник",fn:function(){isTodo?todoSet.delete(c.path):todoSet.add(c.path);saveTodo();if(todoOnly)renderComics();else{if(ctxTile)renderTileBadges(ctxTile,c.path);document.querySelectorAll(".tile").forEach(function(el){if(el.dataset.path===c.path)renderTileBadges(el,c.path);});}}});items.push({label:"Переименовать",fn:function(){openRenameModal(c);}});items.push({label:"Удалить",danger:true,fn:function(){openDelModal(c);}});var norm=items.filter(function(x){return !x.danger;}).sort(function(a,b){return a.label.length-b.label.length;});var dang=items.filter(function(x){return x.danger;});norm.concat(dang).forEach(function(it){var d=document.createElement("div");d.className="ctx-item"+(it.danger?" danger":"");d.textContent=it.label;d.onclick=function(){closeCtxMenu();it.fn();};menu.appendChild(d);});var ov=document.getElementById("ctxOverlay");ov.classList.add("open");var mw=menu.offsetWidth||190,mh=menu.offsetHeight||165;menu.style.left=Math.min(Math.max(8,x-mw/2),window.innerWidth-mw-8)+"px";menu.style.top=Math.min(Math.max(8,y),window.innerHeight-mh-8)+"px";}
 function closeCtxMenu(){document.getElementById("ctxOverlay").classList.remove("open");}
+var savedMainScroll=0;
 function openSubFolder(grp){
+  if(subStack.length===0)savedMainScroll=window.scrollY||document.documentElement.scrollTop||0;
   subStack.push(grp);
   document.getElementById("mainView").style.display="none";
   document.getElementById("subView").classList.add("open");
   document.getElementById("subHeader").classList.remove("hidden");
-  window.scrollTo(0,0);renderSubFolder();
+  window.scrollTo(0,0);
+  renderSubFolder();
 }
-function renderSubFolder(){
-  var cur=subStack[subStack.length-1];if(!cur)return;
-  document.getElementById("subTitle").textContent=cur.folder;
-  var children=comics.filter(function(c){return c.parentPath===cur.path;});
-  children.sort(function(a,b){if(a.isGroup!==b.isGroup)return a.isGroup?-1:1;return a.folder.localeCompare(b.folder);});
-  document.getElementById("subCount").textContent=children.length;
-  var sg=document.getElementById("subGrid");sg.innerHTML="";
-  children.forEach(function(ch){sg.appendChild(createTile(ch,ch.isGroup));});
-}
+function renderSubFolder(){var cur=subStack[subStack.length-1];if(!cur)return;document.getElementById("subTitle").textContent=cur.folder;var children=comics.filter(function(c){return c.parentPath===cur.path;});children.sort(function(a,b){if(a.isGroup!==b.isGroup)return a.isGroup?-1:1;return a.folder.localeCompare(b.folder);});document.getElementById("subCount").textContent=children.length;var sg=document.getElementById("subGrid");sg.innerHTML="";children.forEach(function(ch){sg.appendChild(createTile(ch,ch.isGroup));});}
 function closeSubFolder(){
   subStack.pop();
-  if(subStack.length>0){window.scrollTo(0,0);renderSubFolder();}
-  else{document.getElementById("subView").classList.remove("open");document.getElementById("mainView").style.display="block";}
-}
-function handleBack(){
-  if(document.getElementById("ddOverlay").classList.contains("open")){closeDd();return true;}
-  if(document.getElementById("ctxOverlay").classList.contains("open")){closeCtxMenu();return true;}
-  if(document.getElementById("itemTagsModal").classList.contains("open")){closeItemTagsModal();return true;}
-  if(document.getElementById("delModal").classList.contains("open")){closeDelModal();return true;}
-  if(document.getElementById("renameModal").classList.contains("open")){closeRenameModal();return true;}
-  if(document.getElementById("xmlModal").classList.contains("open")){closeXmlModal();return true;}
-  if(document.getElementById("pathModal").classList.contains("open")){closePathModal();return true;}
-  if(subStack.length>0){closeSubFolder();return true;}
-  return false;
-}
-window.onscroll=function(){
-  var y=window.scrollY;
   if(subStack.length>0){
-    var sh=document.getElementById("subHeader");
-    if(y>lastScrollY+12&&y>50)sh.classList.add("hidden");
-    else if(y<lastScrollY-8||y<=20)sh.classList.remove("hidden");
-  }else if((window.innerHeight+y)>=document.body.offsetHeight-600&&renderedCount<filteredList.length)appendBatch(100);
-  lastScrollY=y;
-};
+    window.scrollTo(0,0);
+    renderSubFolder();
+  }else{
+    document.getElementById("subView").classList.remove("open");
+    document.getElementById("mainView").style.display="block";
+    var sy=savedMainScroll;
+    setTimeout(function(){window.scrollTo(0,sy);},35);
+  }
+}
+function handleBack(){if(document.getElementById("ddOverlay").classList.contains("open")){closeDd();return true;}if(document.getElementById("ctxOverlay").classList.contains("open")){closeCtxMenu();return true;}if(document.getElementById("itemTagsModal").classList.contains("open")){closeItemTagsModal();return true;}if(document.getElementById("delModal").classList.contains("open")){closeDelModal();return true;}if(document.getElementById("renameModal").classList.contains("open")){closeRenameModal();return true;}if(document.getElementById("xmlDel2Modal").classList.contains("open")||document.getElementById("xmlDel1Modal").classList.contains("open")){closeXmlDelModals();return true;}if(document.getElementById("xmlModal").classList.contains("open")){closeXmlModal();return true;}if(document.getElementById("pathModal").classList.contains("open")){closePathModal();return true;}if(subStack.length>0){closeSubFolder();return true;}return false;}
+window.onscroll=function(){var y=window.scrollY;if(subStack.length>0){var sh=document.getElementById("subHeader");if(y>lastScrollY+12&&y>50)sh.classList.add("hidden");else if(y<lastScrollY-8||y<=20)sh.classList.remove("hidden");}else if((window.innerHeight+y)>=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)-2500&&renderedCount<filteredList.length)appendBatch(300);lastScrollY=y;};
 document.addEventListener("touchstart",function(e){if(e.touches.length===1){touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;}},{passive:true});
-document.addEventListener("touchend",function(e){
-  if(subStack.length>0&&e.changedTouches.length===1){
-    var dx=e.changedTouches[0].clientX-touchStartX,dy=Math.abs(e.changedTouches[0].clientY-touchStartY);
-    if(dx>85&&dy<50)closeSubFolder();
-  }
-},{passive:true});
-window.onload=function(){
-  var c=localStorage.getItem("cols");if(c){curCols=c;document.getElementById("colsBtn").textContent=c+" ▾";changeCols();}
-  var sc=localStorage.getItem("subCols");if(sc){curSubCols=sc;document.getElementById("subColsBtn").textContent=sc+" ▾";changeSubCols();}
-  var as=localStorage.getItem("albumSort");if(as){curAlbumSort=as;var found=DD_OPTS.albumSort.find(function(x){return x.v===as;});if(found)document.getElementById("albumSortBtn").textContent=found.l+" ▾";}
-  if(typeof Android!=="undefined"){
-    favSet=new Set(JSON.parse(Android.getFavoritesJson()||"[]"));
-    var cached=Android.loadCache();
-    if(cached&&cached.length>2)buildData(cached);else rescan();
-  }
-};
-</script>
-</body>
-</html>
+document.addEventListener("touchend",function(e){if(subStack.length>0&&e.changedTouches.length===1){var dx=e.changedTouches[0].clientX-touchStartX,dy=Math.abs(e.changedTouches[0].clientY-touchStartY);if(dx>85&&dy<50)closeSubFolder();}},{passive:true});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&typeof Android!=="undefined"&&comics.length>0){try{var cc=JSON.parse(Android.getCustomCoversJson()||"{}"),chg=false;comics.forEach(function(it){if(cc[it.path]&&it.cover!==cc[it.path]){it.cover=cc[it.path];it.orig=cc[it.path];chg=true;}});if(chg){renderComics();if(subStack.length>0)renderSubFolder();}}catch(e){}}});function refreshCustomCovers(){try{if(typeof Android==="undefined"||comics.length===0)return;var nf=new Set(JSON.parse(Android.getFavoritesJson()||"[]"));var favChg=(nf.size!==favSet.size);if(!favChg)nf.forEach(function(x){if(!favSet.has(x))favChg=true;});favSet=nf;var cc=JSON.parse(Android.getCustomCoversJson()||"{}"),chg=false;comics.forEach(function(it){if(cc[it.path]&&it.cover!==cc[it.path]){it.cover=cc[it.path];it.orig=cc[it.path];chg=true;}});if(chg||favChg){renderComics();if(subStack.length>0)renderSubFolder();}}catch(e){}}
+function applyNewCover(p,u){var busted=u+"?v="+Date.now();comics.forEach(function(it){if(it.path===p){it.cover=busted;it.orig=busted;}});document.querySelectorAll(".tile").forEach(function(el){if(el.dataset.path===p){var im=el.querySelector("img");if(im)im.src=busted;else renderComics();}});if(subStack.length>0)renderSubFolder();}
+function checkNewCoverLoop(){var tries=0,tm=setInterval(function(){tries++;if(tries>8)clearInterval(tm);try{if(typeof Android!=="undefined"){var res=Android.popLastCover();if(res&&res.indexOf("||")!==-1){clearInterval(tm);var pts=res.split("||");applyNewCover(pts[0],pts[1]);}}}catch(e){}},200);}window.addEventListener("focus",checkNewCoverLoop);document.addEventListener("visibilitychange",function(){if(!document.hidden)checkNewCoverLoop();});
+window.onload=function(){var c=localStorage.getItem("cols");if(c){curCols=c;document.getElementById("colsBtn").textContent=c+" ▾";changeCols();}var sc=localStorage.getItem("subCols");if(sc){curSubCols=sc;document.getElementById("subColsBtn").textContent=sc+" ▾";changeSubCols();}var as=localStorage.getItem("albumSort");if(as){curAlbumSort=as;var found=DD_OPTS.albumSort.find(function(x){return x.v===as;});if(found)document.getElementById("albumSortBtn").textContent=found.l+" ▾";}if(typeof Android!=="undefined"){try{favSet=new Set(JSON.parse(Android.getFavoritesJson()||"[]"));}catch(e){}try{todoSet=new Set(JSON.parse(Android.getTodoJson()||"[]"));}catch(e){}var cached=Android.loadCache();if(cached&&cached.length>2)buildData(cached);else rescan();}};
+</script></body></html>
